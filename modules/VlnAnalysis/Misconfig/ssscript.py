@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import ipaddress
-import os
 
 from core.methods import dnsmisc
 from core.methods import modkit as kit
@@ -23,8 +22,8 @@ from core.methods.print import pvln
 info = ("This module hunts for Same-Site Scripting: a 'localhost.<domain>' DNS record (or any "
         "known subdomain) pointing to 127.0.0.1/::1/0.0.0.0. A page served by any local "
         "service on the victim's machine then counts as same-site with the target and can "
-        "read cookies scoped to the domain. Subdomains found earlier by the Subdomain Gatherer "
-        "(tmp/logs/<host>-logs/<host>-subdomains.lst) are checked too.")
+        "read cookies scoped to the domain. Subdomains recorded earlier by the Subdomain "
+        "Gatherer (osint/activerecon/subdom) for this target are checked too.")
 searchinfo = "Same Site Scripting"
 properties = {}
 
@@ -42,10 +41,8 @@ def loopback(ips: list[str]) -> list[str]:
 
 
 def known_subdomains(web) -> list[str]:
-    logs = kit.logdir(web)
-    stem = os.path.basename(logs)[:-len("-logs")]
-    path = os.path.join(logs, f"{stem}-subdomains.lst")
-    return kit.wordlist(path) if os.path.exists(path) else []
+    """Subdomains recorded earlier by the OSINT Subdomain Gatherer, if any."""
+    return kit.recorded(web, kit.ACTIVE, "subdom")
 
 
 def ssscript(web):

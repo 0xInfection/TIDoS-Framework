@@ -12,8 +12,6 @@
 
 from __future__ import annotations
 
-import os
-import re
 from concurrent.futures import ThreadPoolExecutor
 
 import core.variables as variables
@@ -40,13 +38,10 @@ DEFAULT_WORDLIST = "files/fuzz-db/subdomain_paths.lst"
 
 
 def saved_list(web) -> set[str]:
-    """Subdomains saved earlier by the OSINT Subdomain Gatherer, if any."""
-    stem = re.sub(r"[^A-Za-z0-9._-]", "_", kit.host(web)) or "target"   # as kit.logdir()
-    path = os.path.join("tmp", "logs", f"{stem}-logs", f"{stem}-subdomains.lst")
-    if not os.path.isfile(path):
-        return set()
-    names = set(kit.wordlist(path))
-    kit.info(f"Loaded {len(names)} subdomains from {path}")
+    """Subdomains recorded earlier by the OSINT Subdomain Gatherer, if any."""
+    names = set(kit.recorded(web, kit.ACTIVE, "subdom"))
+    if names:
+        kit.info(f"Loaded {len(names)} subdomains recorded by the Subdomain Gatherer")
     return names
 
 

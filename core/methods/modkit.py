@@ -45,7 +45,7 @@ from urllib.parse import urlsplit
 import urllib3
 
 from core.Core.colors import C, G, GR, O, R, color
-from core.database.database_module import save_data
+from core.database.database_module import save_data, fetch_results
 from core.methods.tor import session as _tor_session
 from core.variables import database
 
@@ -320,6 +320,33 @@ class Recorder:
             save_data(database, self.module, self.lvl1, self.lvl2, self.lvl3, self.host, str(data))
         except Exception as e:  # never let bookkeeping kill a scan
             bad(f"Could not store result: {e}")
+
+
+def recorded(target, section: tuple[str, str], lvl2: str, lvl3: str = "") -> list[str]:
+    """The most recent lines a module recorded for this target, read from the
+    session database -- the reader counterpart of Recorder.
+
+    Lets a later module consume an earlier one's findings (e.g. Subdomain
+    Takeover reading the Subdomain Gatherer's list) by target + module path,
+    instead of a fragile tmp/logs file handoff. Returns [] if nothing is stored.
+
+        subs = kit.recorded(target, kit.ACTIVE, "subdom")
+    """
+    _, lvl1 = section
+    h = host(target)
+    try:
+        grouped = fetch_results(database, h)
+    except Exception as e:  # never let a read kill a scan
+        bad(f"Could not read stored results: {e}")
+        return []
+    rows = [r for r in grouped.get(h, [])
+            if r[1] == lvl1 and r[2] == lvl2 and (r[3] or "") == (lvl3 or "")]
+    if not rows:
+        return []
+    newest = max(rows, key=lambda r: r[4])          # highest entry number
+    data = newest[5]
+    text = data.decode(errors="replace") if isinstance(data, bytes) else str(data)
+    return [ln.strip() for ln in text.splitlines() if ln.strip()]
 
 
 # --------------------------------------------------------------------------
