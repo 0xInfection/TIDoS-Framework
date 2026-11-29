@@ -43,11 +43,15 @@ Repository = "https://github.com/0xInfection/TIDoS-Framework"
 [project.scripts]
 tidos = "tidos:main"
 
-# Flat layout: the top-level `tidos` module plus the `core` and `modules`
-# packages. An editable install (`pip install -e .`) keeps the data files
-# (core/doc, files/, tmp/) in the checkout, where the framework expects them.
+# Flat layout: the top-level `tidos` module plus the `core`, `modules` and
+# `files` packages. `files` holds the signature databases that ~17 modules
+# import by name (`from files.signaturedb... import ...`), so it must be a
+# declared package -- otherwise the installed `tidos` command cannot import
+# those modules and silently drops them. An editable install
+# (`pip install -e .`) keeps the data files (core/doc, files/fuzz-db, tmp/)
+# in the checkout, where the framework expects them.
 [tool.setuptools]
 py-modules = ["tidos"]
 
 [tool.setuptools.packages.find]
-include = ["core*", "modules*"]
+include = ["core*", "modules*", "files*"]
