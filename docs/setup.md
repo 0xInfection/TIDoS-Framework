@@ -27,11 +27,15 @@ variable it wants and stops; nothing else is affected.
 
 | Environment variable | Modules | Required? | Get it from |
 |---|---|---|---|
-| `TIDOS_SHODAN_API_KEY` | `honeypot` (required), `shodan` (optional: without a key it falls back to the free Shodan InternetDB, which gives ports, CPEs, tags and CVEs but no banners or per-service detail) | See modules | [account.shodan.io](https://account.shodan.io/) → API Key |
+| `TIDOS_SHODAN_API_KEY` | `honeypot` (required), `shodan` (optional: without a key it falls back to the free Shodan InternetDB, which gives ports, CPEs, tags and CVEs but no banners or per-service detail), `subdom` (optional: adds Shodan's known subdomains to passive enumeration) | See modules | [account.shodan.io](https://account.shodan.io/) → API Key |
 | `TIDOS_CENSYS_API_TOKEN` | `censysdom`, `getcensys`, `webscan` (required); `osdetect` (optional extra evidence) | See modules | [Censys Platform](https://platform.censys.io/) → Personal Access Tokens |
 | `TIDOS_VIEWDNS_API_KEY` | `mailtodom` (required), `iphistory` (fallback when the website blocks scraping) | See modules | [viewdns.info/api](https://viewdns.info/api/) |
 | `TIDOS_WHATCMS_ACCESS_TOKEN` | `cms` | Optional: without it `cms` uses local fingerprinting only | [whatcms.org/API](https://whatcms.org/API) |
 | `TIDOS_HACKERTARGET_API_KEY` | `revip`, `revdns`, `subnet`, `getgeoip`, `sharedns`, `subdom` (higher quota); `piwebenum` (needed only for its remote nping fallback) | Optional: the free tier allows a small number of requests per day | [hackertarget.com](https://hackertarget.com/scan-membership/) |
+| `TIDOS_SECURITYTRAILS_API_KEY` | `subdom` (optional passive source) | Optional: free tier allows a limited number of queries per month | [securitytrails.com](https://securitytrails.com/corp/api) |
+| `TIDOS_VIRUSTOTAL_API_KEY` | `subdom` (optional passive source) | Optional: free public API key | [virustotal.com](https://www.virustotal.com/gui/my-apikey) |
+| `TIDOS_CHAOS_API_KEY` | `subdom` (optional passive source) | Optional: free with a ProjectDiscovery Cloud account | [cloud.projectdiscovery.io](https://cloud.projectdiscovery.io/) |
+| `TIDOS_DNSDUMPSTER_API_KEY` | `subdom` (optional passive source) | Optional: free API key | [dnsdumpster.com](https://dnsdumpster.com/) → API |
 | `TIDOS_GOOGLE_API_TOKEN` | `googlenum` | Legacy | The Google+ API it queries was shut down in 2019; the module reports that no data is returned. |
 
 ### Setting keys for a session

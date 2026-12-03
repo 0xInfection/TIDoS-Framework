@@ -15,7 +15,11 @@ from __future__ import annotations
 from core.methods import modkit as kit
 from core.methods.print import posintpas
 
-info = "Lookup the public DNS records of the target's domain (via DNS-over-HTTPS)."
+info = ("Lookup the public DNS records of the target's domain via DNS-over-HTTPS, "
+        "cross-checked against HackerTarget's free dnslookup and enriched with "
+        "AlienVault OTX passive DNS (historical resolutions). When "
+        "TIDOS_DNSDUMPSTER_API_KEY is set, DNSDumpster host records are added too. "
+        "The last three are keyless except DNSDumpster; see docs/setup.md.")
 searchinfo = "DNS Lookup Module"
 properties = {
     "RESOLVER": ["DNS-over-HTTPS JSON endpoint", ""],
@@ -33,6 +37,53 @@ def query(session, resolver: str, name: str, rtype: str) -> list[str]:
     return [a["data"] for a in data.get("Answer", []) if a.get("type") == TYPES[rtype]]
 
 
+def hackertarget_records(domain: str) -> dict[str, list[str]]:
+    """DNS records from HackerTarget's keyless dnslookup, as {TYPE: [values]}."""
+    text = kit.hackertarget("dnslookup", domain, timeout=20)
+    if not text:
+        return {}
+    out: dict[str, list[str]] = {}
+    for line in text.splitlines():
+        if " : " in line:
+            rtype, _, value = line.partition(" : ")
+            out.setdefault(rtype.strip(), []).append(value.strip())
+    return out
+
+
+def passive_dns(session, domain: str) -> list[tuple[str, str, str]]:
+    """Historical resolutions from AlienVault OTX passive DNS (keyless):
+    (hostname, ip, last-seen date)."""
+    r = session.get(
+        f"https://otx.alienvault.com/api/v1/indicators/domain/{domain}/passive_dns",
+        timeout=20)
+    r.raise_for_status()
+    out = []
+    for rec in r.json().get("passive_dns", []):
+        addr = rec.get("address", "")
+        if addr:
+            out.append((rec.get("hostname", "") or domain, addr, (rec.get("last") or "")[:10]))
+    return out
+
+
+def dnsdumpster_records(session, domain: str) -> list[tuple[str, str, str]]:
+    """Host records from the DNSDumpster API (needs TIDOS_DNSDUMPSTER_API_KEY):
+    (section, hostname, comma-joined IPs)."""
+    key = kit.apikey("DNSDUMPSTER_API_KEY", quiet=True)
+    r = session.get(f"https://api.dnsdumpster.com/domain/{domain}",
+                    headers={"X-API-Key": key}, timeout=20)
+    r.raise_for_status()
+    j = r.json()
+    out = []
+    for section in ("a", "cname", "ns", "mx"):
+        for rec in j.get(section) or []:
+            if not isinstance(rec, dict):
+                continue
+            ips = ", ".join(ip.get("ip", "") if isinstance(ip, dict) else str(ip)
+                            for ip in (rec.get("ips") or []))
+            out.append((section.upper(), rec.get("host", ""), ips))
+    return out
+
+
 def dnschk(web):
     posintpas("dns lookup")
     domain = kit.domain(web)
@@ -47,9 +98,20 @@ def dnschk(web):
         except Exception as e:
             kit.bad(f"{rtype} lookup failed: {e}")
             continue
-        if not answers:
-            continue
-        records[rtype] = answers
+        if answers:
+            records[rtype] = answers
+
+    # cross-check with HackerTarget's free dnslookup (keyless)
+    try:
+        for rtype, values in hackertarget_records(domain).items():
+            merged = records.get(rtype, [])
+            merged += [v for v in values if v not in merged]
+            if merged:
+                records[rtype] = merged
+    except Exception as e:
+        kit.bad(f"HackerTarget dnslookup failed: {str(e)[:120] or type(e).__name__}")
+
+    for rtype, answers in records.items():
         kit.good(f"{rtype} Records")
         for a in answers:
             kit.bullet(a)
@@ -68,10 +130,34 @@ def dnschk(web):
         for h, ips in host_ips.items():
             kit.bullet(f"{h} ({', '.join(ips) or 'no A record'})")
 
-    if not records:
+    # passive DNS -- historical resolutions (AlienVault OTX, keyless)
+    history = []
+    try:
+        history = passive_dns(session, domain)
+    except Exception as e:
+        kit.bad(f"OTX passive DNS failed: {str(e)[:120] or type(e).__name__}")
+    if history:
+        kit.good(f"Passive DNS (historical, {len(history)} records)")
+        for host, addr, last in history[:25]:
+            kit.bullet(f"{host} -> {addr}" + (f"  (last {last})" if last else ""))
+
+    # DNSDumpster host records (key-gated)
+    ddump = []
+    if kit.apikey("DNSDUMPSTER_API_KEY", quiet=True):
+        try:
+            ddump = dnsdumpster_records(session, domain)
+        except Exception as e:
+            kit.bad(f"DNSDumpster failed: {str(e)[:120] or type(e).__name__}")
+        if ddump:
+            kit.good(f"DNSDumpster host records ({len(ddump)})")
+            for sect, host, ips in ddump:
+                kit.bullet(f"[{sect}] {host}" + (f" ({ips})" if ips else ""))
+
+    if not records and not history and not ddump:
         kit.bad("No standard publicly recorded DNS records found.")
         return {}
-    kit.Recorder(web, kit.PASSIVE, "dnschk")(str({**records, "HOST": host_ips}))
+    kit.Recorder(web, kit.PASSIVE, "dnschk")(str({
+        **records, "HOST": host_ips, "PASSIVE_DNS": history, "DNSDUMPSTER": ddump}))
     return records
 
 
