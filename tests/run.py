@@ -587,6 +587,81 @@ def sources_tests(needle) -> tuple[int, int]:
                 os.environ[k] = v
 
 
+def osint_tests(needle) -> tuple[int, int]:
+    """Parsers for the OSINT IP/network/threat enrichments (network-free), plus
+    the shared kit.ripestat helper and subnet's RIPEstat ownership lookup."""
+    from core.methods.modkit import ripestat
+    from modules.OSINTFootprinting.PassiveRecon import shodandb as sh
+    from modules.OSINTFootprinting.PassiveRecon import getgeoip as gg
+    from modules.OSINTFootprinting.PassiveRecon import subnet as sn
+    from modules.OSINTFootprinting.PassiveRecon import threatintel as ti
+
+    class _R:
+        def __init__(self, json_data=None, status=200):
+            self._j, self.status_code = json_data, status
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._j
+
+    class _S:
+        def __init__(self, *r):
+            self._r = list(r)
+
+        def get(self, *a, **k):
+            return self._r.pop(0) if len(self._r) > 1 else self._r[0]
+
+    def ripestat_helper():
+        saved = kit.http
+        kit.http = lambda *a, **k: _S(_R({"data": {"asns": ["15169"], "prefix": "8.8.8.0/24"}}))
+        try:
+            return ripestat("network-info", "8.8.8.8") == {"asns": ["15169"], "prefix": "8.8.8.0/24"}
+        finally:
+            kit.http = saved
+
+    def subnet_ownership():
+        saved = kit.ripestat
+        canned = {"network-info": {"asns": ["13335"], "prefix": "104.20.16.0/20"},
+                  "prefix-overview": {"asns": [{"holder": "CLOUDFLARENET"}]},
+                  "abuse-contact-finder": {"abuse_contacts": ["abuse@cf.com"]}}
+        kit.ripestat = lambda call, resource, **k: canned.get(call)
+        try:
+            return sn.network_ownership("1.2.3.4") == {
+                "Announced prefix": "104.20.16.0/20", "Origin ASN": "AS13335",
+                "AS holder": "CLOUDFLARENET", "Abuse contact": "abuse@cf.com"}
+        finally:
+            kit.ripestat = saved
+
+    checks = [
+        ("osint/shodandb-parse",
+         lambda: sh.lookup(_S(_R({"ports": [443, 80], "vulns": ["CVE-1"], "hostnames": ["x"],
+                                  "cpes": [], "tags": ["cdn"]})), "1.2.3.4")
+                 == {"ports": [443, 80], "vulns": ["CVE-1"], "hostnames": ["x"],
+                     "cpes": [], "tags": ["cdn"]}),
+        ("osint/shodandb-404", lambda: sh.lookup(_S(_R(None, 404)), "1.2.3.4") == {}),
+        ("osint/getgeoip-ipapi",
+         lambda: gg.ipapi(_S(_R({"status": "success", "query": "1.2.3.4", "city": "X"})),
+                          "1.2.3.4")["city"] == "X"),
+        ("osint/getgeoip-ipapi-fail",
+         lambda: gg.ipapi(_S(_R({"status": "fail", "message": "reserved range"})),
+                          "1.2.3.4") is None),
+        ("osint/ripestat-helper", ripestat_helper),
+        ("osint/subnet-network-ownership", subnet_ownership),
+        ("osint/greynoise-404",
+         lambda: ti.greynoise(_S(_R({"noise": False, "message": "not observed"}, 404)),
+                              "1.2.3.4") == {"noise": False, "message": "not observed"}),
+        ("osint/greynoise-malicious",
+         lambda: ti.greynoise(_S(_R({"noise": True, "classification": "malicious", "name": "Mirai"})),
+                              "1.2.3.4")["classification"] == "malicious"),
+        ("osint/abuseipdb-parse",
+         lambda: ti.abuseipdb(_S(_R({"data": {"abuseConfidenceScore": 42, "totalReports": 3}})),
+                              "1.2.3.4") == {"abuseConfidenceScore": 42, "totalReports": 3}),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -617,6 +692,9 @@ def main():
         print(f"\n{DIM}== subdomain source tests (passive parsers + key gating) =={RST}")
         ps, fs = sources_tests(args.needle)
 
+        print(f"\n{DIM}== OSINT enrichment tests (IP/network/threat parsers) =={RST}")
+        po, fo = osint_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -624,13 +702,14 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
           f"cli: {pc} ok, {RED if fc else DIM}{fc} bad{RST}  |  "
           f"db: {pd} ok, {RED if fd else DIM}{fd} bad{RST}  |  "
-          f"sources: {ps} ok, {RED if fs else DIM}{fs} bad{RST}"
+          f"sources: {ps} ok, {RED if fs else DIM}{fs} bad{RST}  |  "
+          f"osint: {po} ok, {RED if fo else DIM}{fo} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0
