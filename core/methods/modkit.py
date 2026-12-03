@@ -443,3 +443,22 @@ def hackertarget(endpoint: str, query: str, timeout: float = 30) -> str | None:
         bad(f"HackerTarget API: {text.splitlines()[0] if text else resp.status_code}")
         return None
     return "" if low.startswith(_HT_EMPTY) else text
+
+
+RIPESTAT = "https://stat.ripe.net/data/{}/data.json"
+
+
+def ripestat(call: str, resource: str, timeout: float = 20) -> dict | None:
+    """`data` object of a keyless RIPEstat data call, or None (after saying why).
+
+        asns = ripestat("network-info", "8.8.8.8")["asns"]
+
+    Useful calls: network-info, prefix-overview, abuse-contact-finder, whois.
+    """
+    try:
+        resp = http(timeout=timeout).get(RIPESTAT.format(call), params={"resource": resource})
+        resp.raise_for_status()
+        return resp.json().get("data")
+    except Exception as e:
+        bad(f"RIPEstat {call} failed: {str(e)[:120] or type(e).__name__}")
+        return None

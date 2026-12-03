@@ -35,7 +35,8 @@ variable it wants and stops; nothing else is affected.
 | `TIDOS_SECURITYTRAILS_API_KEY` | `subdom` (optional passive source) | Optional: free tier allows a limited number of queries per month | [securitytrails.com](https://securitytrails.com/corp/api) |
 | `TIDOS_VIRUSTOTAL_API_KEY` | `subdom` (optional passive source) | Optional: free public API key | [virustotal.com](https://www.virustotal.com/gui/my-apikey) |
 | `TIDOS_CHAOS_API_KEY` | `subdom` (optional passive source) | Optional: free with a ProjectDiscovery Cloud account | [cloud.projectdiscovery.io](https://cloud.projectdiscovery.io/) |
-| `TIDOS_DNSDUMPSTER_API_KEY` | `subdom` (optional passive source) | Optional: free API key | [dnsdumpster.com](https://dnsdumpster.com/) → API |
+| `TIDOS_DNSDUMPSTER_API_KEY` | `subdom`, `dnschk` (optional source) | Optional: free API key | [dnsdumpster.com](https://dnsdumpster.com/) → API |
+| `TIDOS_ABUSEIPDB_API_KEY` | `threatintel` (optional IP reputation) | Optional: free tier allows 1,000 checks/day | [abuseipdb.com](https://www.abuseipdb.com/account/api) |
 | `TIDOS_GOOGLE_API_TOKEN` | `googlenum` | Legacy | The Google+ API it queries was shut down in 2019; the module reports that no data is returned. |
 
 ### Setting keys for a session
@@ -98,13 +99,17 @@ only talk to the target itself, with the exceptions noted in the table.
 |---|---|---|
 | `censysdom` | api.platform.censys.io | `CENSYS_API_TOKEN` |
 | `checkuser` | GitHub, GitLab, PyPI, npm, Docker Hub, Reddit, HN, Steam, Wikipedia and ~10 more profile sites | none |
-| `dnschk` | DNS-over-HTTPS resolver (default dns.google; option `RESOLVER`) | none |
-| `getconinfo`, `whoischeckup` | rdap.org (follows on to the registry's RDAP server) | none |
-| `getgeoip`, `revip`, `revdns`, `subnet`, `sharedns` | api.hackertarget.com | optional |
+| `dnschk` | DNS-over-HTTPS resolver (default dns.google; option `RESOLVER`), api.hackertarget.com (dnslookup), otx.alienvault.com (passive DNS); api.dnsdumpster.com when its key is set | optional |
+| `whoischeckup` | rdap.org (follows on to the registry's RDAP server) | none |
+| `getconinfo` | rdap.org (registry RDAP) and stat.ripe.net (RIPEstat: hosting network + abuse contact) | none |
+| `getgeoip` | ip-api.com (geo + ASN + hosting/proxy flags); api.hackertarget.com as fallback | optional |
+| `subnet` | api.hackertarget.com (subnet maths) and stat.ripe.net (RIPEstat: prefix, ASN, abuse contact) | optional |
+| `revip`, `revdns`, `sharedns` | api.hackertarget.com | optional |
+| `shodandb` | internetdb.shodan.io (keyless: ports, CVEs, CPEs, hostnames for the target IP) | none |
 | `hackedmail` | api.xposedornot.com (sends the e-mail addresses) | none |
 | `iphistory`, `mailtodom` | viewdns.info / api.viewdns.info | `VIEWDNS_API_KEY` |
 | `piweb` | check-host.net (pings from its nodes) | none |
-| `threatintel` | downloads public blocklists (abuse.ch Feodo, blocklist.de, OpenPhish, Phishing Army, Emerging Threats, Binary Defense, Project Honeypot); the target is only matched locally | none |
+| `threatintel` | downloads public blocklists (abuse.ch Feodo, blocklist.de, OpenPhish, Phishing Army, Emerging Threats, Binary Defense, Project Honeypot) matched locally, plus api.greynoise.io (keyless classification) and api.abuseipdb.com when its key is set | optional |
 | `webarchive` | web.archive.org | none |
 | `googleSearch`, `googledorker`, `googlegroups`, `linkedin`, `pastebin` | www.google.com | none |
 | `googlenum` | www.googleapis.com | legacy |

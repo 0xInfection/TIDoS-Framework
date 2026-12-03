@@ -106,7 +106,33 @@ def getconinfo(web):
         lines += [f"{roles}: {k}: {v}" for k, v in card]
     if not found:
         kit.warn("No contact entities published (likely redacted for privacy).")
-    record(lines or f"No public contacts for {domain}")
+
+    # hosting network: who operates the IP the domain resolves to (RIPEstat, keyless).
+    # Complements the (often redacted) domain contacts with a real network abuse contact.
+    net_lines = []
+    ip = kit.resolve(web)
+    if ip:
+        ninfo = kit.ripestat("network-info", ip) or {}
+        prefix = ninfo.get("prefix", "")
+        holders = []
+        if prefix:
+            overview = kit.ripestat("prefix-overview", prefix) or {}
+            holders = [a.get("holder") for a in overview.get("asns") or [] if a.get("holder")]
+        abuse_contacts = (kit.ripestat("abuse-contact-finder", ip) or {}).get("abuse_contacts") or []
+        net = {
+            "Hosting IP": ip,
+            "Prefix": prefix,
+            "ASN": ", ".join("AS" + str(a) for a in ninfo.get("asns") or []),
+            "AS holder": ", ".join(holders),
+            "Network abuse contact": ", ".join(abuse_contacts),
+        }
+        net = {k: v for k, v in net.items() if v}
+        if net:
+            kit.good("Hosting network (RIPEstat):")
+            kit.kv_table(net.items())
+            net_lines = [f"network: {k}: {v}" for k, v in net.items()]
+
+    record((lines + net_lines) or f"No public contacts for {domain}")
     kit.good("Public Contact Info Module Completed!")
     return found
 

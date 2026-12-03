@@ -99,6 +99,26 @@ def fetch(session, feed: Feed) -> str | Exception:
         return e
 
 
+def greynoise(session, ip: str) -> dict:
+    """GreyNoise Community classification (keyless). A 404 means the IP has not
+    been observed scanning the internet -- treated as benign."""
+    resp = session.get(f"https://api.greynoise.io/v3/community/{ip}")
+    if resp.status_code == 404:
+        return resp.json()
+    resp.raise_for_status()
+    return resp.json()
+
+
+def abuseipdb(session, ip: str) -> dict:
+    """AbuseIPDB reputation `data` (needs TIDOS_ABUSEIPDB_API_KEY)."""
+    key = kit.apikey("ABUSEIPDB_API_KEY", quiet=True)
+    resp = session.get("https://api.abuseipdb.com/api/v2/check",
+                       params={"ipAddress": ip, "maxAgeInDays": "90"},
+                       headers={"Key": key, "Accept": "application/json"})
+    resp.raise_for_status()
+    return resp.json().get("data") or {}
+
+
 def threatintel(web):
     posintpas("threat intelligence")
     host = kit.host(web)
@@ -125,12 +145,50 @@ def threatintel(web):
         else:
             kit.good(f"{feed.name}: {host} is clean")
 
+    # per-IP reputation scoring -- complements the blocklist membership above
+    reputation = {}
+    if ip:
+        try:
+            g = greynoise(session, ip)
+            cls = g.get("classification")
+            if cls in ("malicious", "suspicious"):
+                kit.warn(f"GreyNoise: {ip} classified '{cls}'"
+                         + (f" ({g['name']})" if g.get("name") else ""))
+                flagged.append(f"greynoise:{cls}")
+                reputation["greynoise"] = cls
+            elif g.get("riot"):
+                kit.good(f"GreyNoise: {ip} is a known benign service (RIOT: {g.get('name', '')}).")
+                reputation["greynoise"] = "riot/benign"
+            elif g.get("noise"):
+                kit.warn(f"GreyNoise: {ip} is internet background noise (opportunistic scanner).")
+                reputation["greynoise"] = cls or "noise"
+            else:
+                kit.good(f"GreyNoise: {ip} not seen scanning the internet.")
+        except Exception as e:
+            kit.bad(f"GreyNoise failed: {str(e)[:120] or type(e).__name__}")
+
+        if kit.apikey("ABUSEIPDB_API_KEY", quiet=True):
+            try:
+                d = abuseipdb(session, ip)
+                score, reports = d.get("abuseConfidenceScore", 0), d.get("totalReports", 0)
+                reputation["abuseipdb"] = score
+                if score >= 25:
+                    kit.warn(f"AbuseIPDB: {ip} abuse confidence {score}% from {reports} "
+                             f"report(s) -- usage: {d.get('usageType') or 'n/a'}.")
+                    flagged.append(f"abuseipdb:{score}%")
+                else:
+                    kit.good(f"AbuseIPDB: {ip} abuse confidence {score}% ({reports} report(s)).")
+            except Exception as e:
+                kit.bad(f"AbuseIPDB failed: {str(e)[:120] or type(e).__name__}")
+
     if flagged:
-        kit.warn(f"{host} appeared on {len(flagged)} threat list(s).")
-        data = f"{host} appeared as a threat on the following lists: {flagged}"
+        kit.warn(f"{host} was flagged by {len(flagged)} source(s).")
+        data = f"{host} flagged by: {flagged}"
     else:
         kit.good(f"{host} seems to be clean ({len(FEEDS) - len(failed)} list(s) checked).")
         data = f"{host} seems to be clean."
+    if reputation:
+        data += f" | reputation: {reputation}"
     kit.Recorder(web, kit.PASSIVE, "threatintel")(data)
     return flagged
 
