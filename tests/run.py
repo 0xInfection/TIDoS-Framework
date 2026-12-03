@@ -16,15 +16,19 @@
 
 Deep tests point a module at a crafted endpoint and assert it reports the bug
 (and, for a safe twin, that it stays quiet). The contract smoke imports every
-module and checks it exposes info/searchinfo/properties/attack. --run-smoke
-additionally runs each remaining module once against the site, failing only on
-an unhandled exception (external-OSINT modules simply error out without a key).
+module and checks it exposes info/searchinfo/properties/attack. The CLI tests
+cover path resolution, target building and the --list/--info/--results/--check
+commands; the DB tests cover the findings store and the subdomain data-bus
+handoff (Recorder -> kit.recorded -> consumers). --run-smoke additionally runs
+each remaining module once against the site, failing only on an unhandled
+exception (external-OSINT modules simply error out without a key).
 """
 from __future__ import annotations
 
 import argparse
 import importlib
 import io
+import json
 import os
 import re
 import sys
@@ -43,6 +47,7 @@ import core.variables as variables  # noqa: E402
 variables.database = _DBPATH
 from core.methods import modkit as kit  # noqa: E402
 kit.database = _DBPATH
+from core.database.database_module import save_data, fetch_results  # noqa: E402
 from core.methods.threat import Target  # noqa: E402
 from tests.vulnsite import VulnSite  # noqa: E402
 
@@ -283,6 +288,305 @@ def run_smoke(site: VulnSite, needle: str, covered: set) -> tuple[int, int, int]
     return ok, errored, skipped
 
 
+# --------------------------------------------------------------------------
+# CLI and DB / data-bus unit tests (no live site needed)
+# --------------------------------------------------------------------------
+
+def _capture(fn, *a, **k):
+    """Run fn swallowing its stdout/stderr; return (result, captured_text)."""
+    buf = io.StringIO()
+    with redirect_stdout(buf), redirect_stderr(buf):
+        rv = fn(*a, **k)
+    return rv, buf.getvalue()
+
+
+def _run_checks(checks, needle) -> tuple[int, int]:
+    passed = failed = 0
+    for name, fn in checks:
+        if needle and needle not in name:
+            continue
+        try:
+            ok = bool(fn())
+            why = "" if ok else "assertion returned False"
+        except Exception as e:  # noqa: BLE001
+            ok, why = False, f"{type(e).__name__}: {e}"
+        if ok:
+            passed += 1
+            print(f"  {GREEN}PASS{RST} {name}")
+        else:
+            failed += 1
+            print(f"  {RED}FAIL{RST} {name}  ({why})")
+    return passed, failed
+
+
+def cli_tests(needle) -> tuple[int, int]:
+    """Path resolution, target building, option/arg parsing, and the
+    --list/--info/--results/--check commands of the non-interactive CLI."""
+    from core.methods import cli
+
+    reg = [
+        cli.Mod("osint/passiverecon/getgeoip",
+                "modules.OSINTFootprinting.PassiveRecon.getgeoip", "GeoIP"),
+        cli.Mod("osint/activerecon/dotbrute",
+                "modules.OSINTFootprinting.ActiveRecon.dotbrute", "Dot File Brute"),
+        cli.Mod("vuln/misconfig/headers",
+                "modules.VlnAnalysis.Misconfig.headers", "Security Headers"),
+    ]
+    bt = cli.build_target
+    paths = {m.path for m in cli.discover()}
+
+    def apply_options():
+        class _FakeMod:
+            pass
+        fm = _FakeMod()
+        fm.properties = {"K": ["desc", ""]}
+        cli.apply_options(fm, {"K": "v", "UNKNOWN": "x"})
+        return fm.properties["K"] == ["desc", "v"] and "UNKNOWN" not in fm.properties
+
+    def list_json():
+        rv, out = _capture(cli.cmd_list, "osint/infodisc", True)
+        data = json.loads(out)
+        return (rv == 0 and isinstance(data, list) and data
+                and all({"path", "name", "module"} <= set(d) for d in data))
+
+    def results_dump():
+        h = "cliresults-xyz.test"
+        save_data(variables.database, "VulnAnalysis", "Critical Vulnerabilities",
+                  "subdomover", "", h, "takeover: foo.example")
+        rv, out = _capture(cli.cmd_results, h, False)
+        return (rv == 0 and "takeover: foo.example" in out
+                and "Vulnerability Analysis" in out and "#1" in out)
+
+    def results_json():
+        h = "clijson-xyz.test"
+        save_data(variables.database, "ScanANDEnum", "Scanning & Enumeration",
+                  "portscan", "", h, "80/open")
+        rv, out = _capture(cli.cmd_results, h, True)
+        data = json.loads(out)
+        return rv == 0 and h in data and data[h][0]["data"] == "80/open"
+
+    def results_summary():
+        rv, out = _capture(cli.cmd_results, None, False)
+        return rv == 0 and "by target" in out
+
+    checks = [
+        ("cli/resolve-full-path",
+         lambda: [m.path for m in cli.resolve("osint/passiverecon/getgeoip", reg)]
+                 == ["osint/passiverecon/getgeoip"]),
+        ("cli/resolve-subphase",
+         lambda: {m.path for m in cli.resolve("osint/passiverecon", reg)}
+                 == {"osint/passiverecon/getgeoip"}),
+        ("cli/resolve-phase", lambda: len(cli.resolve("osint", reg)) == 2),
+        ("cli/resolve-phase-all", lambda: len(cli.resolve("osint/all", reg)) == 2),
+        ("cli/resolve-all", lambda: len(cli.resolve("all", reg)) == 3),
+        ("cli/resolve-bare-name",
+         lambda: [m.path for m in cli.resolve("headers", reg)] == ["vuln/misconfig/headers"]),
+        ("cli/resolve-miss", lambda: cli.resolve("no-such-module", reg) == []),
+        ("cli/build-target-custom-port",
+         lambda: bt("127.0.0.1:8080").fullurl == "http://127.0.0.1:8080"
+                 and bt("127.0.0.1:8080").port == 8080),
+        ("cli/build-target-https",
+         lambda: bt("https://127.0.0.1").fullurl == "https://127.0.0.1"
+                 and bt("https://127.0.0.1").port == 443),
+        ("cli/build-target-http-default",
+         lambda: bt("http://127.0.0.1").fullurl == "http://127.0.0.1"
+                 and bt("http://127.0.0.1").port == 80),
+        ("cli/split-commas",
+         lambda: cli._split_commas(["a,b", "c"]) == ["a", "b", "c"]),
+        ("cli/parse-sets",
+         lambda: _capture(cli._parse_sets, ["PARAM=/p?x=1", "BAD"])[0] == {"PARAM": "/p?x=1"}),
+        ("cli/apply-options", apply_options),
+        ("cli/discover-known-paths",
+         lambda: {"osint/activerecon/dotbrute", "vuln/misconfig/ssscript",
+                  "osint/infodisc/emailext"} <= paths),
+        ("cli/discover-no-launchers",
+         lambda: not any(p.endswith("/all") or "-" in p.rsplit("/", 1)[-1] for p in paths)),
+        ("cli/discover-aliases",
+         lambda: all(p.split("/")[0] in ("osint", "scan", "vuln", "sploit", "post", "aid")
+                     for p in paths)),
+        ("cli/cmd-list-json", list_json),
+        ("cli/cmd-results-dump", results_dump),
+        ("cli/cmd-results-json", results_json),
+        ("cli/cmd-results-summary", results_summary),
+        ("cli/cmd-check-returns-int", lambda: _capture(cli.cmd_check)[0] in (0, 1)),
+    ]
+    return _run_checks(checks, needle)
+
+
+def db_tests(needle) -> tuple[int, int]:
+    """The findings DB and the DB-as-data-bus handoff: save_data stores and
+    numbers per host, fetch_results groups/filters, and kit.recorded feeds the
+    two subdomain consumers their producer's newest batch."""
+    from modules.VlnAnalysis.Severe import subdomover
+    from modules.VlnAnalysis.Misconfig import ssscript
+
+    DB = variables.database
+    H = "databus-xyz.test"
+    tgt = target("http://" + H)
+
+    # producer path: Subdomain Gatherer records subdomains; a later batch wins
+    rec = kit.Recorder(tgt, kit.ACTIVE, "subdom")
+    rec(["a." + H, "b." + H])
+    rec(["c." + H])
+
+    def guard():
+        try:
+            save_data(DB, "NotARealTable", "l1", "l2", "l3", "h", "d")
+            return False
+        except ValueError:
+            return True
+
+    def unknown_host():
+        u = target("http://nothing-here-zzz.test")
+        return (kit.recorded(u, kit.ACTIVE, "subdom") == []
+                and _capture(subdomover.saved_list, u)[0] == set()
+                and _capture(ssscript.known_subdomains, u)[0] == [])
+
+    checks = [
+        ("db/save-stores-host", lambda: H in fetch_results(DB, H)),
+        ("db/fetch-substring-filter",
+         lambda: H in fetch_results(DB, "databus-xyz")
+                 and H not in fetch_results(DB, "totally-absent-host")),
+        ("db/per-host-numbering",
+         lambda: sorted(r[4] for r in fetch_results(DB, H)[H] if r[2] == "subdom") == [1, 2]),
+        ("db/phase-label",
+         lambda: all(r[0] == "Reconnaissance & OSINT" for r in fetch_results(DB, H)[H])),
+        ("db/unknown-table-guard", guard),
+        ("databus/recorded-newest-batch",
+         lambda: kit.recorded(tgt, kit.ACTIVE, "subdom") == ["c." + H]),
+        ("databus/subdomover-reads-db",
+         lambda: _capture(subdomover.saved_list, tgt)[0] == {"c." + H}),
+        ("databus/ssscript-reads-db",
+         lambda: _capture(ssscript.known_subdomains, tgt)[0] == ["c." + H]),
+        ("databus/empty-for-unknown-host", unknown_host),
+    ]
+    return _run_checks(checks, needle)
+
+
+def sources_tests(needle) -> tuple[int, int]:
+    """Subdomain passive-source parsers (network-free, canned responses) and the
+    env-gated selection of the key-only sources."""
+    from modules.OSINTFootprinting.ActiveRecon import subdom as sd
+    from modules.OSINTFootprinting.PassiveRecon import dnschk as dk
+
+    class _Resp:
+        def __init__(self, json_data=None, text=""):
+            self._json, self.text = json_data, text
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._json
+
+    class _Session:
+        def __init__(self, *resps):
+            self._resps = list(resps)
+
+        def get(self, *a, **k):
+            return self._resps.pop(0) if len(self._resps) > 1 else self._resps[0]
+
+    def one(resp):
+        return _Session(resp)
+
+    def rapiddns():
+        s = one(_Resp(text='<td>mail.example.com</td> href="?q=%20bad.example.com"'))
+        out = sd.rapiddns(s, "example.com")
+        return "mail.example.com" in out and not any(x.startswith("20") for x in out)
+
+    def gating_off():
+        for _, env, _ in sd.KEYED_SOURCES:
+            os.environ.pop("TIDOS_" + env, None)
+            os.environ.pop(env, None)
+        sources, skipped = sd._select_sources()
+        return ([l for l, _ in sources] == [l for l, _ in sd.KEYLESS_SOURCES]
+                and skipped == [l for l, _, _ in sd.KEYED_SOURCES])
+
+    def gating_on():
+        os.environ["TIDOS_SHODAN_API_KEY"] = "test-key"
+        sources, skipped = sd._select_sources()
+        labels = [l for l, _ in sources]
+        return "Shodan" in labels and "Shodan" not in skipped
+
+    def dnschk_hackertarget():
+        saved = kit.hackertarget
+        kit.hackertarget = lambda *a, **k: "A : 1.2.3.4\nA : 5.6.7.8\nMX : 0 mail.example.com"
+        try:
+            out = dk.hackertarget_records("example.com")
+        finally:
+            kit.hackertarget = saved
+        return out == {"A": ["1.2.3.4", "5.6.7.8"], "MX": ["0 mail.example.com"]}
+
+    def dnschk_passive_dns():
+        resp = _Resp({"passive_dns": [
+            {"address": "1.2.3.4", "hostname": "a.example.com", "last": "2021-05-01T00:00:00"},
+            {"address": "", "hostname": "skip.example.com"}]})
+        return dk.passive_dns(one(resp), "example.com") == [("a.example.com", "1.2.3.4", "2021-05-01")]
+
+    def dnschk_dnsdumpster():
+        resp = _Resp({"a": [{"host": "example.com", "ips": [{"ip": "1.2.3.4"}]}],
+                      "cname": [], "ns": [{"host": "ns1.example.com", "ips": [{"ip": "5.6.7.8"}]}],
+                      "mx": []})
+        return dk.dnsdumpster_records(one(resp), "example.com") == [
+            ("A", "example.com", "1.2.3.4"), ("NS", "ns1.example.com", "5.6.7.8")]
+
+    checks = [
+        ("sources/certspotter-parse",
+         lambda: sd.certspotter(one(_Resp([{"dns_names": ["a.example.com", "b.example.com"]}])),
+                                "example.com") == ["a.example.com", "b.example.com"]),
+        ("sources/alienvault-parse",
+         lambda: sd.alienvault(one(_Resp({"passive_dns": [{"hostname": "a.example.com"},
+                                                          {"hostname": "b.example.com"}]})),
+                               "example.com") == ["a.example.com", "b.example.com"]),
+        ("sources/rapiddns-boundary", rapiddns),
+        ("sources/urlscan-parse",
+         lambda: sd.urlscan(one(_Resp({"results": [{"page": {"domain": "a.example.com"}},
+                                                   {"page": {}}]})),
+                            "example.com") == ["a.example.com"]),
+        ("sources/wayback-parse",
+         lambda: sd.wayback(one(_Resp([["original"], ["http://www.example.com/x"],
+                                       ["https://api.example.com:443/y"]])),
+                            "example.com") == ["www.example.com", "api.example.com"]),
+        ("sources/securitytrails-parse",
+         lambda: sd.securitytrails(one(_Resp({"subdomains": ["www", "mail"]})),
+                                   "example.com") == ["www.example.com", "mail.example.com"]),
+        ("sources/virustotal-parse",
+         lambda: sd.virustotal(one(_Resp({"data": [{"id": "a.example.com"},
+                                                   {"id": "b.example.com"}],
+                                          "links": {"next": None}})),
+                               "example.com") == ["a.example.com", "b.example.com"]),
+        ("sources/chaos-parse",
+         lambda: sd.chaos(one(_Resp({"subdomains": ["www", "mail"]})),
+                          "example.com") == ["www.example.com", "mail.example.com"]),
+        ("sources/shodan-parse",
+         lambda: sd.shodan(one(_Resp({"subdomains": ["www", ""]})),
+                           "example.com") == ["www.example.com", "example.com"]),
+        ("sources/dnsdumpster-parse",
+         lambda: sd.dnsdumpster(one(_Resp({"a": [{"host": "www.example.com"}],
+                                           "cname": [{"host": "mail.example.com"}],
+                                           "ns": [], "mx": [{"host": "mx.example.com"}]})),
+                                "example.com")
+                 == ["www.example.com", "mail.example.com", "mx.example.com"]),
+        ("sources/gating-no-keys", gating_off),
+        ("sources/gating-with-key", gating_on),
+        ("dnschk/hackertarget-parse", dnschk_hackertarget),
+        ("dnschk/passive-dns-parse", dnschk_passive_dns),
+        ("dnschk/dnsdumpster-parse", dnschk_dnsdumpster),
+    ]
+
+    # keep the user's real API-key env untouched by the gating checks
+    saved = {k: os.environ.get(k)
+             for _, env, _ in sd.KEYED_SOURCES for k in ("TIDOS_" + env, env)}
+    try:
+        return _run_checks(checks, needle)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -304,6 +608,15 @@ def main():
         p2, f2, helpers = contract_smoke(args.needle)
         print(f"  {p2} modules OK, {f2} failed, {helpers} helpers skipped")
 
+        print(f"\n{DIM}== CLI tests (paths, targets, --list/--info/--results/--check) =={RST}")
+        pc, fc = cli_tests(args.needle)
+
+        print(f"\n{DIM}== DB / data-bus tests (findings store + subdomain handoff) =={RST}")
+        pd, fd = db_tests(args.needle)
+
+        print(f"\n{DIM}== subdomain source tests (passive parsers + key gating) =={RST}")
+        ps, fs = sources_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -311,10 +624,14 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + e3
+    total_fail = f1 + f2 + fc + fd + fs + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
-          f"contract: {p2} ok, {f2} bad" + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
+          f"contract: {p2} ok, {f2} bad  |  "
+          f"cli: {pc} ok, {RED if fc else DIM}{fc} bad{RST}  |  "
+          f"db: {pd} ok, {RED if fd else DIM}{fd} bad{RST}  |  "
+          f"sources: {ps} ok, {RED if fs else DIM}{fs} bad{RST}"
+          + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0
 
