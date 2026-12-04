@@ -57,6 +57,54 @@ def xpath_page(rows):
                 if rows else "<p>No match.</p><p>Search the staff directory by exact name.</p>")
 
 
+FAKE_PASSWD = ("root:x:0:0:root:/root:/bin/bash\n"
+               "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
+               "www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin")
+
+
+def ssti_curly(val):
+    """Emulate a Jinja2-style template: evaluate {{ a*b }} and the a*'b' repeat trick."""
+    def repl(m):
+        expr = m.group(1).strip()
+        mm = re.fullmatch(r"(\d+)\s*\*\s*(\d+)", expr)
+        if mm:
+            return str(int(mm.group(1)) * int(mm.group(2)))
+        mm = re.fullmatch(r"(\d+)\s*\*\s*'(\d+)'", expr)   # Jinja2 string repeat: 7*'7' -> 7777777
+        if mm:
+            return mm.group(2) * int(mm.group(1))
+        mm = re.fullmatch(r"'(\d+)'\s*\*\s*(\d+)", expr)
+        if mm:
+            return mm.group(1) * int(mm.group(2))
+        return m.group(0)
+    return re.sub(r"\{\{(.*?)\}\}", repl, val)
+
+
+def ssti_dollar(val):
+    """Emulate a FreeMarker/Mako-style template: evaluate ${ a*b }."""
+    return re.sub(r"\$\{\s*(\d+)\s*\*\s*(\d+)\s*\}",
+                  lambda m: str(int(m.group(1)) * int(m.group(2))), val)
+
+
+def xxe_eval(body):
+    """Emulate an XML parser with external general entities enabled."""
+    m = re.search(r'<!ENTITY\s+(\w+)\s+SYSTEM\s+"([^"]+)"', body)
+    expanded = body
+    if m:
+        name, uri = m.group(1), m.group(2).lower()
+        if "passwd" in uri and "base64" in uri:
+            import base64 as _b64
+            content = _b64.b64encode(FAKE_PASSWD.encode()).decode()
+        elif "passwd" in uri:
+            content = FAKE_PASSWD
+        elif "win.ini" in uri:
+            content = "[fonts]\n[extensions]\n"
+        else:
+            content = ""
+        expanded = re.sub(r"&" + re.escape(name) + r";", content, expanded)
+    text = re.sub(r"<!DOCTYPE.*?\]>", "", expanded, flags=re.S)
+    return re.sub(r"<[^>]+>", "", text).strip()
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
@@ -242,6 +290,60 @@ class H(BaseHTTPRequestHandler):
         if p == "/csrf/meta":
             return self.send(page("<meta name=csrf-token content=abcdef0123456789abcdef>"
                                   "<form method=post action=/csrf/do><input name=email></form>"), headers=[sid_hdr])
+
+        # ---------------- SSTI ----------------
+        if p == "/ssti/jinja":      # evaluates {{ ... }} (Jinja2-like, incl. string repeat)
+            return self.send(page(f"<p>Hi {ssti_curly(v('name'))}</p>"))
+        if p == "/ssti/freemarker":  # evaluates ${ ... }
+            return self.send(page(f"<p>Hi {ssti_dollar(v('name'))}</p>"))
+        if p == "/ssti/safe":        # reflects the value, escaped, no evaluation
+            return self.send(page(f"<p>Hi {html.escape(v('name'))}</p>"))
+
+        # ---------------- NoSQL injection ----------------
+        if p == "/nosql/vuln":       # $where string concat: db.find({$where:"this.uid=='"+v+"'"})
+            val = v("user")
+            if val.count("'") % 2 == 1 or val.count('"') % 2 == 1:
+                return self.send(page("<pre>MongoError: SyntaxError: unterminated string literal "
+                                      "in $where clause</pre>"), 500)
+            flat = val.replace(" ", "").lower()
+            tautology = any(t in flat for t in ("||'1'=='1'", '||"1"=="1"', "||true||", "||1||"))
+            rows = USERS if tautology else [u for u in USERS if u["uid"] == val]
+            return self.send(ldap_page(rows))
+        if p == "/nosql/safe":       # parameterised equality, no string building
+            return self.send(ldap_page([u for u in USERS if u["uid"] == v("user")]))
+
+        # ---------------- SSRF ----------------
+        if p == "/ssrf/fetch":       # naive server-side fetcher
+            url = v("url")
+            low = url.lower()
+            if low.startswith("file:") and "passwd" in low:
+                return self.send(page(f"<pre>{FAKE_PASSWD}</pre>"))
+            if "169.254.169.254" in url or "metadata.google" in low:
+                return self.send(page("<pre>ami-id\ninstance-id\niam/security-credentials/role</pre>"))
+            if any(h in url for h in ("127.0.0.1", "[::1]", "0.0.0.0", "2130706433")) or "localhost" in low:
+                return self.send(page("<pre>Internal admin dashboard -- status: port open</pre>"))
+            return self.send(page(f"<p>Fetched {html.escape(url)} (0 bytes)</p>"))
+        if p == "/ssrf/safe":        # allowlist: external http(s) only, internal blocked
+            url = v("url")
+            parts = urlsplit(url.replace("\\", "/"))
+            host = (parts.hostname or "").lower()
+            blocked = (parts.scheme not in ("http", "https") or not host
+                       or host in ("127.0.0.1", "localhost", "0.0.0.0", "::1")
+                       or host.startswith(("169.254.", "10.", "192.168.", "0."))
+                       or host == "2130706433" or "metadata" in host or host.endswith(".internal"))
+            if blocked:
+                return self.send(page("<p>Blocked: only external https URLs are allowed.</p>"), 400)
+            return self.send(page(f"<p>Fetched {html.escape(url)} (0 bytes)</p>"))
+
+        # ---------------- XXE ----------------
+        if p == "/xxe/parse":        # parser with external general entities enabled
+            return self.send(f"<result>{xxe_eval(getattr(self, 'body', '') or '')}</result>",
+                             ctype="application/xml")
+        if p == "/xxe/safe":         # entities disabled: text content echoed, escaped
+            body = getattr(self, "body", "") or ""
+            txt = re.sub(r"<!DOCTYPE.*?\]>", "", body, flags=re.S)
+            return self.send(f"<result>{html.escape(re.sub(r'<[^>]+>', '', txt).strip())}</result>",
+                             ctype="application/xml")
 
         return self.send(page("not found"), 404)
 

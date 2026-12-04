@@ -127,6 +127,30 @@ CASES = [
     Case("openredirect", mod(V + "openredirect"), "webinj", "/redir/vuln?next=x", expect=["finding"]),
     Case("ldap", mod(V + "ldap"), "webinj", "/ldap/vuln?user=a", expect=["finding"]),
     Case("xpathi", mod(V + "xpathi"), "webinj", "/xpath/vuln?name=a", expect=["finding"]),
+    Case("ssti/jinja", mod(V + "ssti"), "webinj", "/ssti/jinja?name=hi",
+         expect=["finding", "Jinja2"]),
+    Case("ssti/freemarker", mod(V + "ssti"), "webinj", "/ssti/freemarker?name=hi", expect=["finding"]),
+    Case("ssti/safe", mod(V + "ssti"), "webinj", "/ssti/safe?name=hi",
+         expect=["No "], forbid=["finding"]),
+    Case("nosqli", mod(V + "nosqli"), "webinj", "/nosql/vuln?user=alice", expect=["finding"]),
+    Case("nosqli/safe", mod(V + "nosqli"), "webinj", "/nosql/safe?user=alice",
+         expect=["No "], forbid=["finding"]),
+    Case("ssrf", mod(V + "ssrf"), "webinj", "/ssrf/fetch?url=x", expect=["finding", "confirmed"]),
+    Case("ssrf/safe", mod(V + "ssrf"), "webinj", "/ssrf/safe?url=x",
+         expect=["No "], forbid=["finding"]),
+    Case("xxe", mod(V + "xxe"), "webinj", "/xxe/parse", expect=["finding", "confirmed"], param=False),
+    Case("xxe/safe", mod(V + "xxe"), "webinj", "/xxe/safe",
+         expect=["No "], forbid=["finding"], param=False),
+    # JWT analysis is offline: the token is supplied, the target URL is ignored.
+    Case("jwt/weak-hmac", mod(V + "jwtcheck"), "webinj", "/", param=False,
+         expect=["finding", "secret"],
+         opts={"TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+                        "eyJ1c2VyIjoiYWRtaW4iLCJyb2xlIjoidXNlciJ9."
+                        "50QUbI83hHJdTpsseful-jdby2eFD5UIj4wEzPfVnrU"}),
+    Case("jwt/none-alg", mod(V + "jwtcheck"), "webinj", "/", param=False,
+         expect=["finding", "alg:none"],
+         opts={"TOKEN": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
+                        "eyJ1c2VyIjoiYWRtaW4iLCJyb2xlIjoidXNlciJ9."}),
 
     # ---- misconfiguration (target-URL driven) ----
     Case("clickjack", mod(M + "clickjack"), "misconf", "/cj/none", expect=["Clickjackable"], param=False),
