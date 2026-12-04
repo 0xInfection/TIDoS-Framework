@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import codecs
 import gzip
 import html
 from urllib.parse import quote_plus
@@ -21,8 +22,9 @@ from urllib.parse import quote_plus
 from core.methods import modkit as kit
 
 info = ("Encodes a string into several common encodings at once (URL, HTML entities, "
-        "Base64, hex, octal, binary and gzip+Base64). Set STRING to run "
-        "non-interactively; otherwise you are prompted.")
+        "Base64, Base64url, hex, octal, binary, decimal charcode, \\uXXXX escapes, "
+        "gzip+Base64 and ROT13). Set STRING to run non-interactively; otherwise you "
+        "are prompted. The String Decoder reverses these.")
 searchinfo = "String Encoder"
 properties = {"STRING": ["Text to encode (empty: prompt)", ""]}
 
@@ -33,10 +35,14 @@ def encodings(text: str) -> list[tuple[str, str]]:
         ("URL", quote_plus(text)),
         ("HTML", html.escape(text)),
         ("Base64", base64.b64encode(raw).decode()),
+        ("Base64url", base64.urlsafe_b64encode(raw).decode()),
         ("Hex", binascii.hexlify(raw).decode()),
         ("Octal", "".join("\\%o" % b for b in raw)),
         ("Binary", " ".join(format(b, "08b") for b in raw)),
+        ("Decimal charcode", ",".join(str(b) for b in raw)),
+        ("Unicode escape", "".join("\\u%04x" % ord(c) for c in text)),
         ("Gzip+Base64", base64.b64encode(gzip.compress(raw)).decode()),
+        ("ROT13", codecs.encode(text, "rot_13")),
     ]
 
 

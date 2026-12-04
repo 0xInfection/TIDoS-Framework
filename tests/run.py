@@ -819,6 +819,83 @@ def scan_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def aid_tests(needle) -> tuple[int, int]:
+    """Pure helpers behind the Aid/PostSploit utilities: the encoder/decoder round
+    trip, hash identification and dictionary cracking, and reverse-shell generation."""
+    import hashlib
+    from modules.Aid import encodeall, decodeall, hashid, hashes
+    from modules.PostSploit import revshell
+
+    enc = dict(encodeall.encodings("Hello World!"))
+
+    def roundtrip(label):
+        # the matching decoder must recover the original from the encoded form
+        return any(v == "Hello World!" for _, v in decodeall.decode_all(enc[label]))
+
+    def ntlm_crack():
+        try:
+            want = hashlib.new("md4", "password".encode("utf-16-le")).hexdigest()
+        except ValueError:
+            return True  # md4 unavailable on this build -> nothing to assert
+        return hashid.crack(want, ["admin", "password", "secret"]) == ("password", "NTLM")
+
+    md5pw = hashlib.md5(b"password").hexdigest()
+    sha256secret = hashlib.sha256(b"secret").hexdigest()
+    rev = dict(revshell.reverse_payloads("10.0.0.1", 4444, "/bin/bash"))
+    bind = dict(revshell.bind_payloads(9001))
+
+    checks = [
+        # encoder gained the new encodings
+        ("aid/encode-new-codecs",
+         lambda: {"Base64url", "Decimal charcode", "Unicode escape", "ROT13"} <= set(enc)),
+        # every reversible encoding round-trips through the decoder
+        ("aid/roundtrip-base64", lambda: roundtrip("Base64")),
+        ("aid/roundtrip-hex", lambda: roundtrip("Hex")),
+        ("aid/roundtrip-octal", lambda: roundtrip("Octal")),
+        ("aid/roundtrip-binary", lambda: roundtrip("Binary")),
+        ("aid/roundtrip-charcode", lambda: roundtrip("Decimal charcode")),
+        ("aid/roundtrip-unicode", lambda: roundtrip("Unicode escape")),
+        ("aid/roundtrip-gzip", lambda: roundtrip("Gzip+Base64")),
+        ("aid/decode-url", lambda: ("URL", "a b&c") in decodeall.decode_all("a+b%26c")),
+        ("aid/decode-rot13", lambda: ("ROT13", "Hello") in decodeall.decode_all("Uryyb")),
+        ("aid/decode-base64url-marker",
+         lambda: any(lbl == "Base64url" for lbl, _ in decodeall.decode_all("Pz8-Pw"))),
+        ("aid/decode-garbage-empty", lambda: decodeall.decode_all("!!! 123 !!!") == []),
+        # hash identification
+        ("aid/hashid-md5", lambda: hashid.identify("d41d8cd98f00b204e9800998ecf8427e")[0] == "MD5"),
+        ("aid/hashid-sha1", lambda: hashid.identify(hashlib.sha1(b"x").hexdigest())[0] == "SHA-1"),
+        ("aid/hashid-sha256", lambda: hashid.identify(hashlib.sha256(b"x").hexdigest())[0] == "SHA-256"),
+        ("aid/hashid-sha512", lambda: hashid.identify(hashlib.sha512(b"x").hexdigest())[0] == "SHA-512"),
+        ("aid/hashid-bcrypt", lambda: hashid.identify("$2b$12$" + "a" * 53) == ["bcrypt"]),
+        ("aid/hashid-argon2", lambda: hashid.identify("$argon2id$v=19$m=65536,t=3,p=4$abc") == ["Argon2"]),
+        ("aid/hashid-mysql5", lambda: hashid.identify("*" + "A" * 40)[0].startswith("MySQL")),
+        ("aid/hashid-unknown", lambda: hashid.identify("not-a-hash") == []),
+        # dictionary cracking
+        ("aid/crack-md5", lambda: hashid.crack(md5pw, ["admin", "password", "x"]) == ("password", "MD5")),
+        ("aid/crack-sha256", lambda: hashid.crack(sha256secret, ["a", "secret"]) == ("secret", "SHA-256")),
+        ("aid/crack-ntlm", ntlm_crack),
+        ("aid/crack-miss", lambda: hashid.crack(md5pw, ["admin", "root"]) is None),
+        ("aid/crack-nonhex", lambda: hashid.crack("$2b$12$" + "a" * 53, ["password"]) is None),
+        # extended hash calculator
+        ("aid/hashes-algorithms",
+         lambda: {"sha3_256", "sha3_512", "blake2b", "blake2s"} <= set(hashes.ALGORITHMS)
+                 and all(hashlib.new(n, b"x").hexdigest() for n in hashes.ALGORITHMS)),
+        # reverse / bind shell generation
+        ("aid/revshell-reverse-host-port",
+         lambda: "10.0.0.1" in rev["python3"] and "4444" in rev["python3"]
+                 and "/bin/bash" in rev["bash /dev/tcp"]),
+        ("aid/revshell-reverse-langs",
+         lambda: {"bash /dev/tcp", "nc -e", "python3", "php", "perl", "ruby", "socat",
+                  "powershell"} <= set(rev)),
+        ("aid/revshell-bind-listen",
+         lambda: "TCP-LISTEN:9001" in bind["socat"] and "-lvp 9001" in bind["nc -e"]),
+        ("aid/revshell-port-validation",
+         lambda: revshell._port("4444") == 4444 and revshell._port("70000") is None
+                 and revshell._port("x") is None),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -858,6 +935,9 @@ def main():
         print(f"\n{DIM}== Scanning tests (NVD CVE correlation, version/subdomain feeds) =={RST}")
         psc, fsc = scan_tests(args.needle)
 
+        print(f"\n{DIM}== Aid tests (encode/decode, hash id + crack, revshell) =={RST}")
+        pai, fai = aid_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -865,7 +945,7 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fai + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
@@ -874,7 +954,8 @@ def main():
           f"sources: {ps} ok, {RED if fs else DIM}{fs} bad{RST}  |  "
           f"osint: {po} ok, {RED if fo else DIM}{fo} bad{RST}  |  "
           f"active: {pa} ok, {RED if fa else DIM}{fa} bad{RST}  |  "
-          f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}"
+          f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}  |  "
+          f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0

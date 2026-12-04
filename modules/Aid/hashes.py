@@ -16,19 +16,21 @@ import hashlib
 
 from core.methods import modkit as kit
 
-info = ("Calculates MD5, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512 digests of a "
-        "string. Set STRING to run non-interactively; otherwise you are prompted.")
+info = ("Calculates MD5, SHA-1, the SHA-2 family (224/256/384/512), the SHA-3 family "
+        "(256/512) and BLAKE2b/BLAKE2s digests of a string. Set STRING to run "
+        "non-interactively; otherwise you are prompted.")
 searchinfo = "Hash Calculator"
 properties = {"STRING": ["Text to hash (empty: prompt)", ""]}
 
-ALGORITHMS = ("md5", "sha1", "sha224", "sha256", "sha384", "sha512")
+ALGORITHMS = ("md5", "sha1", "sha224", "sha256", "sha384", "sha512",
+              "sha3_256", "sha3_512", "blake2b", "blake2s")
 
 
 def hashes(message: str) -> None:
     data = message.encode("utf-8", "surrogatepass")
     kit.info("Generating hashes...")
     for name in ALGORITHMS:
-        kit.found(name.upper(), hashlib.new(name, data).hexdigest())
+        kit.found(name.upper().replace("_", "-"), hashlib.new(name, data).hexdigest())
 
 
 def attack(web):

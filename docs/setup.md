@@ -235,7 +235,9 @@ Commonly used options:
 | `PATH` | `strutsshock` | Comma-separated action path(s) or URL(s) to test (default: the target URL) |
 | `PATH`, `SHELL-IP`, `SHELL-PORT` | `shellshock` | CGI path to test (default: the target URL). Set `SHELL-IP`/`SHELL-PORT` (with a listener ready) to send a reverse shell once the bug is confirmed; left empty it only detects |
 | `LANG`, `PARAM`, `PASSWORD` | `shellcraft` (post) | Webshell language (`php`/`jsp`/`asp`, default `php`), the command parameter name (default `cmd`), and the access password (a random one is generated if empty). The shell is written to `tmp/logs/<host>-logs/` |
-| `STRING` | `hashes`, `encodeall` (aid) | Text to hash / encode; empty prompts interactively |
+| `LHOST`, `LPORT`, `TYPE`, `SHELL` | `revshell` (post) | Generates reverse- (`TYPE=reverse`, needs `LHOST`) or bind- (`TYPE=bind`) shell one-liners across languages on port `LPORT` (default 4444) spawning `SHELL` (default `/bin/sh`). Nothing is sent to any target; the payloads are also saved to `tmp/logs/<host>-logs/revshell.txt` |
+| `STRING` | `hashes`, `encodeall`, `decodeall` (aid) | Text to hash / encode / decode; empty prompts interactively. `decodeall` reverses every encoding `encodeall` produces |
+| `HASH`, `CRACK`, `WORDLIST` | `hashid` (aid) | Hash digest to identify; set `CRACK=y` to also dictionary-crack common unsalted hashes (MD5, NTLM, SHA-1/2/3) against `WORDLIST` (default `files/brute-db/common_passwords.lst`). All offline |
 | `PATH` | `imgext` (aid) | Path to the image whose EXIF/GPS metadata to read |
 | `IP`, `PORT`, `USERS`, `PASSWORDS`, `COMBO`, `THREADS`, `DELAY`, `TIMEOUT`, `STOP` | `*brute` (vlnysis) | Host (default: the target's IP), port (protocol default), credential lists (defaults in `files/brute-db/`), optional `user:pass` file, parallel logins (2-4 by default; servers ban fast), pause between attempts, socket timeout, stop at the first valid login (default y) |
 | `SUBDOM`, `PASSIVE`, `BRUTE` | `subdomover` | Check one subdomain; otherwise enumerate via passive sources (default y) and/or DNS bruteforce (default n) |
