@@ -15,9 +15,12 @@ import re
 from core.methods import harvest
 from core.methods import modkit as kit
 from core.methods.print import pleak
-from files.signaturedb.infodisc_signatures import SOCIAL_SECURITY_SIGNATURE
+from files.signaturedb.infodisc_signatures import (SOCIAL_SECURITY_CONTEXT_SIGNATURE,
+                                                   SOCIAL_SECURITY_SIGNATURE)
 
-info = "Finds US social security numbers disclosed in the target's pages."
+info = ("Finds US social security numbers disclosed in the target's pages. A match is "
+        "reported only with social-security wording nearby, since NNN-NN-NNNN is also a "
+        "common shape for part numbers, date ranges and other ID codes.")
 searchinfo = "SSN Hunter"
 properties = {
     "CRAWL": ["Also scan same-host pages linked from the target (y/n)", ""],
@@ -25,10 +28,15 @@ properties = {
 }
 
 PATTERN = re.compile(SOCIAL_SECURITY_SIGNATURE)
+CONTEXT = re.compile(SOCIAL_SECURITY_CONTEXT_SIGNATURE)
+CONTEXT_WINDOW = 80  # chars either side of a candidate
 
 
 def extract(body):
-    return (m.group(0) for m in PATTERN.finditer(body))
+    for m in PATTERN.finditer(body):
+        window = body[max(0, m.start() - CONTEXT_WINDOW):m.end() + CONTEXT_WINDOW]
+        if CONTEXT.search(window):
+            yield m.group(0)
 
 
 def ssn(web):

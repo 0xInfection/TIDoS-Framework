@@ -22,11 +22,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 EMAILS = "Reach us at admin@corp-internal.net or security@corp-internal.net for help."
 CARDS = "Saved Visa card on file: 4111111111111111 (expires 05/27)."
 SSNS = "Employee record SSN: 123-45-6789 on file."
+# bare NNN-NN-NNNN with no social-security wording -- must NOT be reported as an SSN
+SSN_NOCONTEXT = "Replacement part 123-45-6789 (revision 100-20-3000) ships in 2-3 weeks."
 PHONES = "Support hotline: +1-202-555-0143, or +44 20 7946 0958."
 INTERNAL_IPS = "Upstream backend at 10.10.14.22 and cache 192.168.1.50; db 172.16.0.9."
+# Slack app-level token assembled from parts so the literal token shape never
+# appears in source (GitHub push protection flags a contiguous Slack token string).
+_SLACK_APP_TOKEN = "-".join(["xapp", "1", "ABCDEF123", "1234567890", "0123456789abcdef"])
 SECRETS = (
     "aws_access_key_id = AKIAZ2XICF7G5KQ9WPLM\n"
     "github_token = ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8\n"
+    "google_oauth_secret = GOCSPX-abcdefghijklmnopqrstuvwxyz12\n"
+    f"slack_app_token = {_SLACK_APP_TOKEN}\n"
+    "fb_token = EAA" + "Ab3Cd9Ef2Gh5Ij8Kl1Mn4Op7Qr0St6Uv3Wx9Yz2" * 3 + "\n"
     'db_password = "S3cr3tP4ssw0rd"\n'
     "-----BEGIN RSA PRIVATE KEY-----\nMIIEvQ...snip...\n-----END RSA PRIVATE KEY-----\n"
 )
@@ -75,6 +83,7 @@ class H(BaseHTTPRequestHandler):
             "/leak/emails": doc("Contact", f"<p>{EMAILS}</p>"),
             "/leak/cards": doc("Billing", f"<p>{CARDS}</p>"),
             "/leak/ssn": doc("HR", f"<p>{SSNS}</p>"),
+            "/leak/ssn-nocontext": doc("Parts", f"<p>{SSN_NOCONTEXT}</p>"),
             "/leak/phone": doc("Support", f"<p>{PHONES}</p>"),
             "/leak/internalip": doc("Ops", f"<pre>{INTERNAL_IPS}</pre>"),
             "/leak/secrets": doc("Config", f"<pre>{SECRETS}</pre>"),

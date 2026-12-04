@@ -176,6 +176,10 @@ CASES = [
          expect=["10.10.14.22"], opts={"CRAWL": "n"}, param=False),
     Case("secrets", mod(I + "secrets"), "recon", "/leak/secrets",
          expect=["AKIA"], opts={"CRAWL": "n"}, param=False),
+    Case("secrets/new-tokens", mod(I + "secrets"), "recon", "/leak/secrets",
+         expect=["GOCSPX", "xapp-", "Facebook access token"], opts={"CRAWL": "n"}, param=False),
+    Case("ssn/no-context", mod(I + "ssn"), "recon", "/leak/ssn-nocontext",
+         expect=["No "], forbid=["123-45-6789", "finding"], opts={"CRAWL": "n"}, param=False),
     Case("errors", mod(I + "errors"), "recon", "/leak/error",
          expect=["PHP"], opts={"CRAWL": "n"}, param=False),
     Case("secrets/clean", mod(I + "secrets"), "recon", "/clean",
@@ -393,6 +397,39 @@ def cli_tests(needle) -> tuple[int, int]:
         rv, out = _capture(cli.cmd_results, None, False)
         return rv == 0 and "by target" in out
 
+    def results_markdown():
+        h = "climd-xyz.test"
+        save_data(variables.database, "VulnAnalysis", "Critical Vulnerabilities",
+                  "ssrf", "", h, "ssrf: http://169.254.169.254/")
+        rv, out = _capture(cli.cmd_results, h, False, "md")
+        return (rv == 0 and out.startswith("# TIDoS findings report")
+                and f"## {h}" in out and "ssrf: http://169.254.169.254/" in out)
+
+    def results_output_file():
+        h = "clifile-xyz.test"
+        save_data(variables.database, "ScanANDEnum", "Scanning & Enumeration",
+                  "portscan", "", h, "80/open")
+        fd, path = tempfile.mkstemp(prefix="tidos-report-", suffix=".md")
+        os.close(fd)
+        try:
+            rv, out = _capture(cli.cmd_results, h, False, "md", path)
+            with open(path, encoding="utf-8") as fh:
+                content = fh.read()
+        finally:
+            os.unlink(path)
+        return (rv == 0 and content.startswith("# TIDoS findings report")
+                and "80/open" in content and f"Wrote md report to {path}" in out)
+
+    def check_api_keys():
+        os.environ["TIDOS_SHODAN_API_KEY"] = "do-not-print-this-value"
+        try:
+            rv, out = _capture(cli.cmd_check)
+        finally:
+            os.environ.pop("TIDOS_SHODAN_API_KEY", None)
+        # section present, key shown as configured, and the value is never printed
+        return ("API credentials" in out and "SHODAN_API_KEY" in out
+                and "configured" in out and "do-not-print-this-value" not in out)
+
     checks = [
         ("cli/resolve-full-path",
          lambda: [m.path for m in cli.resolve("osint/passiverecon/getgeoip", reg)]
@@ -432,7 +469,10 @@ def cli_tests(needle) -> tuple[int, int]:
         ("cli/cmd-results-dump", results_dump),
         ("cli/cmd-results-json", results_json),
         ("cli/cmd-results-summary", results_summary),
+        ("cli/cmd-results-markdown", results_markdown),
+        ("cli/cmd-results-output-file", results_output_file),
         ("cli/cmd-check-returns-int", lambda: _capture(cli.cmd_check)[0] in (0, 1)),
+        ("cli/cmd-check-api-keys", check_api_keys),
     ]
     return _run_checks(checks, needle)
 
@@ -493,6 +533,8 @@ def sources_tests(needle) -> tuple[int, int]:
     env-gated selection of the key-only sources."""
     from modules.OSINTFootprinting.ActiveRecon import subdom as sd
     from modules.OSINTFootprinting.PassiveRecon import dnschk as dk
+    from modules.OSINTFootprinting.PassiveRecon import webarchive as wa
+    from modules.OSINTFootprinting.PassiveRecon import links as lk
 
     class _Resp:
         def __init__(self, json_data=None, text=""):
@@ -555,6 +597,21 @@ def sources_tests(needle) -> tuple[int, int]:
         return dk.dnsdumpster_records(one(resp), "example.com") == [
             ("A", "example.com", "1.2.3.4"), ("NS", "ns1.example.com", "5.6.7.8")]
 
+    def webarchive_hosts():
+        return wa.snapshot_hosts([("20210101", "http://a.example.com/x"),
+                                  ("20220101", "b.example.com:80/y"),
+                                  ("20230101", "https://a.example.com/z")]) == {
+            "a.example.com", "b.example.com"}
+
+    def links_hosts():
+        from urllib.parse import urlsplit
+        internal, external = lk.page_links(
+            "http://example.com/",
+            '<a href="/p">x</a><a href="https://sub.example.com/a">y</a>'
+            '<a href="https://evil.net/b">z</a>')
+        return {urlsplit(l).hostname for l in internal + external} == {
+            "example.com", "sub.example.com", "evil.net"}
+
     checks = [
         ("sources/certspotter-parse",
          lambda: sd.certspotter(one(_Resp([{"dns_names": ["a.example.com", "b.example.com"]}])),
@@ -597,6 +654,8 @@ def sources_tests(needle) -> tuple[int, int]:
         ("dnschk/hackertarget-parse", dnschk_hackertarget),
         ("dnschk/passive-dns-parse", dnschk_passive_dns),
         ("dnschk/dnsdumpster-parse", dnschk_dnsdumpster),
+        ("passive/webarchive-snapshot-hosts", webarchive_hosts),
+        ("passive/links-host-extraction", links_hosts),
     ]
 
     # keep the user's real API-key env untouched by the gating checks
@@ -819,6 +878,54 @@ def scan_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def infodisc_tests(needle) -> tuple[int, int]:
+    """Detection-quality logic behind the InfoDisclose improvements: new card
+    issuers (Luhn+prefix), the SSN context gate, and the added secret signatures."""
+    from modules.OSINTFootprinting.InfoDisclose import creditcards as cc
+    from modules.OSINTFootprinting.InfoDisclose import ssn
+    from modules.OSINTFootprinting.InfoDisclose import secrets
+
+    def luhn_complete(prefix: str) -> str:
+        """prefix + the check digit that makes it Luhn-valid."""
+        return next(prefix + d for d in "0123456789" if cc.luhn(prefix + d))
+
+    unionpay = luhn_complete("621234567890123")   # 62... 16 digits
+    maestro = luhn_complete("501812345678901")     # 5018... 16 digits
+    fb = "EAA" + "Ab3Cd9Ef2Gh5Ij8Kl1Mn4Op7Qr0St6Uv3Wx9Yz2" * 3   # 123 chars, long
+    square = "EAAA" + "b" * 60                                     # Square: EAAA+60
+    # assembled so the literal Slack-token shape never appears in source (push protection)
+    slack_app = "-".join(["xapp", "1", "ABCDEF123", "1234567890", "0123456789abcdef"])
+
+    def secret_labels(body: str) -> set[str]:
+        return {line.split(":")[0] for line in secrets.extract(body)}
+
+    checks = [
+        ("infodisc/card-unionpay",
+         lambda: cc.issuer(unionpay) == "UnionPay" and cc.luhn(unionpay)),
+        ("infodisc/card-maestro",
+         lambda: cc.issuer(maestro) == "Maestro" and cc.luhn(maestro)),
+        ("infodisc/card-visa-still-works",
+         lambda: cc.issuer("4111111111111111") == "Visa"),
+        # SSN context gate: reported only with social-security wording nearby
+        ("infodisc/ssn-with-context",
+         lambda: list(ssn.extract("Employee SSN: 123-45-6789 on file")) == ["123-45-6789"]),
+        ("infodisc/ssn-no-context",
+         lambda: list(ssn.extract("Replacement part 123-45-6789 ships soon")) == []),
+        # new secret signatures
+        ("infodisc/secret-gocspx",
+         lambda: "Google OAuth client secret" in secret_labels(
+             "s = GOCSPX-abcdefghijklmnopqrstuvwxyz12")),
+        ("infodisc/secret-slack-app",
+         lambda: "Slack app-level token" in secret_labels(f"t = {slack_app}")),
+        ("infodisc/secret-facebook",
+         lambda: "Facebook access token" in secret_labels(f"fb = {fb}")),
+        # Facebook (long EAA) and Square (EAAA+60) stay distinct, not double-labelled
+        ("infodisc/secret-square-distinct",
+         lambda: secret_labels(f"k = {square}") == {"Square access token"}),
+    ]
+    return _run_checks(checks, needle)
+
+
 def aid_tests(needle) -> tuple[int, int]:
     """Pure helpers behind the Aid/PostSploit utilities: the encoder/decoder round
     trip, hash identification and dictionary cracking, and reverse-shell generation."""
@@ -959,6 +1066,9 @@ def main():
         print(f"\n{DIM}== Scanning tests (NVD CVE correlation, version/subdomain feeds) =={RST}")
         psc, fsc = scan_tests(args.needle)
 
+        print(f"\n{DIM}== InfoDisclose tests (card issuers, SSN context, secret sigs) =={RST}")
+        pid, fid = infodisc_tests(args.needle)
+
         print(f"\n{DIM}== Aid tests (encode/decode, hash id + crack, revshell) =={RST}")
         pai, fai = aid_tests(args.needle)
 
@@ -969,7 +1079,7 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fai + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
@@ -979,6 +1089,7 @@ def main():
           f"osint: {po} ok, {RED if fo else DIM}{fo} bad{RST}  |  "
           f"active: {pa} ok, {RED if fa else DIM}{fa} bad{RST}  |  "
           f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}  |  "
+          f"infodisc: {pid} ok, {RED if fid else DIM}{fid} bad{RST}  |  "
           f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)

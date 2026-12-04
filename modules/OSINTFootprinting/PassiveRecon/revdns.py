@@ -46,6 +46,7 @@ def revdns(web):
         return []
     for addr, name in pairs:
         kit.found("Received", f"{addr} => {name}")
+    kit.feed_subdomains(web, [name for _, name in pairs], source="reverse DNS (PTR)")
     record(result)
     return pairs
 

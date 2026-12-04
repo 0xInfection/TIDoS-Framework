@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import requests
 
 from core.methods import modkit as kit
@@ -54,6 +56,17 @@ def snapshots(host: str, start: str, end: str, limit: int) -> list[tuple[str, st
     return sorted(unique, key=lambda r: r[0])
 
 
+def snapshot_hosts(rows) -> set[str]:
+    """Hostnames appearing in the snapshots' original URLs, for the subdomain bus."""
+    hosts = set()
+    for _stamp, original in rows:
+        url = original if "://" in original else "//" + original
+        host = urlsplit(url).hostname
+        if host:
+            hosts.add(host)
+    return hosts
+
+
 def webarchive(web):
     posintpas("wayback machine lookup")
     host = kit.host(web)
@@ -75,6 +88,7 @@ def webarchive(web):
         line = f"{stamp[:4]}/{stamp[4:6]}/{stamp[6:8]}  {original}  (https://web.archive.org/web/{stamp}/{original})"
         kit.bullet(line)
         lines.append(line)
+    kit.feed_subdomains(web, snapshot_hosts(rows), source="the Wayback Machine")
     kit.Recorder(web, kit.PASSIVE, "webarchive")(lines)
     return lines
 

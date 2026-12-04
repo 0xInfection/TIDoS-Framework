@@ -61,6 +61,8 @@ def links(web):
         for link in external:
             kit.bullet(link)
     kit.good(f"{len(internal)} same-host and {len(external)} external link(s).")
+    hosts = {urlsplit(link).hostname for link in internal + external}
+    kit.feed_subdomains(web, {h for h in hosts if h}, source="page links")
     kit.Recorder(web, kit.PASSIVE, "links")(internal + external)
     return internal
 

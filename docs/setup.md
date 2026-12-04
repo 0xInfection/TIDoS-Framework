@@ -38,7 +38,6 @@ variable it wants and stops; nothing else is affected.
 | `TIDOS_DNSDUMPSTER_API_KEY` | `subdom`, `dnschk` (optional source) | Optional: free API key | [dnsdumpster.com](https://dnsdumpster.com/) → API |
 | `TIDOS_ABUSEIPDB_API_KEY` | `threatintel` (optional IP reputation) | Optional: free tier allows 1,000 checks/day | [abuseipdb.com](https://www.abuseipdb.com/account/api) |
 | `TIDOS_NVD_API_KEY` | `webtech`, `servicedetect` (optional: CVE correlation for detected versions works without a key, but a key raises the NVD rate limit from 5 to 50 requests/30s, so correlation runs much faster) | Optional: free | [nvd.nist.gov](https://nvd.nist.gov/developers/request-an-api-key) |
-| `TIDOS_GOOGLE_API_TOKEN` | `googlenum` | Legacy | The Google+ API it queries was shut down in 2019; the module reports that no data is returned. |
 
 ### Setting keys for a session
 
@@ -113,7 +112,6 @@ only talk to the target itself, with the exceptions noted in the table.
 | `threatintel` | downloads public blocklists (abuse.ch Feodo, blocklist.de, OpenPhish, Phishing Army, Emerging Threats, Binary Defense, Project Honeypot) matched locally, plus api.greynoise.io (keyless classification) and api.abuseipdb.com when its key is set | optional |
 | `webarchive` | web.archive.org | none |
 | `googleSearch`, `googledorker`, `googlegroups`, `linkedin`, `pastebin` | www.google.com | none |
-| `googlenum` | www.googleapis.com | legacy |
 | `cms` (active) | whatcms.org, in addition to the target (also fetches `/favicon.ico` for its Shodan hash) | optional |
 | `webtech`, `servicedetect` (scan) | services.nvd.nist.gov (NVD: CVE correlation for the detected product versions); `webtech` also fetches `/favicon.ico` | optional |
 | Anything that crawls, first use only | github.com (downloads Katana; see [install.md](install.md#3-optional-external-tools)) | none |

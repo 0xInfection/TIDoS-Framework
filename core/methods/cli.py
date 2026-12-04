@@ -301,6 +301,23 @@ EXT_TOOLS = [
     ("ping",       "piwebenum, vicadd --ip"),
 ]
 
+# env var name -> what it unlocks. All optional; every module degrades (keyless
+# path or a clear message) when its key is absent. Keys are read from the
+# environment only and never stored or printed; see docs/setup.md.
+API_KEYS = [
+    ("SHODAN_API_KEY",        "Shodan host data, subdomain source"),
+    ("VIRUSTOTAL_API_KEY",    "VirusTotal subdomain source"),
+    ("SECURITYTRAILS_API_KEY", "SecurityTrails subdomain source"),
+    ("CENSYS_API_TOKEN",      "Censys web-property recon"),
+    ("CHAOS_API_KEY",         "Chaos (ProjectDiscovery) subdomain source"),
+    ("DNSDUMPSTER_API_KEY",   "DNSDumpster host records"),
+    ("HACKERTARGET_API_KEY",  "HackerTarget higher rate limit"),
+    ("VIEWDNS_API_KEY",       "ViewDNS IP history / reverse-WhoIS fallback"),
+    ("ABUSEIPDB_API_KEY",     "AbuseIPDB IP reputation (threatintel)"),
+    ("NVD_API_KEY",           "NVD CVE correlation higher rate limit"),
+    ("WHATCMS_ACCESS_TOKEN",  "WhatCMS technology fingerprinting"),
+]
+
 
 def cmd_check() -> int:
     """Report which Python libraries and external tools TIDoS can find."""
@@ -331,6 +348,13 @@ def cmd_check() -> int:
         else:
             kit.warn(f"{tool:<12} missing   ({powers})")
 
+    print("\n API credentials (all optional; modules degrade without them)")
+    for name, powers in API_KEYS:
+        if kit.apikey(name, quiet=True):          # presence only -- never print the value
+            kit.good(f"{name:<24} configured   ({powers})")
+        else:
+            kit.warn(f"{name:<24} not set      ({powers})  ->  export TIDOS_{name}=...")
+
     print("\n Crawler")
     try:
         from core.methods import katana
@@ -358,24 +382,104 @@ def cmd_check() -> int:
 # stored findings (`tidos --results [target]`)
 # --------------------------------------------------------------------------
 
-def cmd_results(target: str | None, as_json: bool = False) -> int:
-    """Show findings recorded in the session database, grouped by target."""
+def _row_text(data) -> str:
+    return data.decode(errors="replace") if isinstance(data, bytes) else str(data)
+
+
+def _sorted_rows(rows):
+    return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3], r[4]))
+
+
+def _render_json(grouped) -> str:
+    out = {}
+    for host, rows in grouped.items():
+        out[host] = [
+            {"phase": label, "lvl1": lvl1, "lvl2": lvl2, "lvl3": lvl3,
+             "number": number, "data": _row_text(data)}
+            for label, lvl1, lvl2, lvl3, number, data in _sorted_rows(rows)
+        ]
+    return json.dumps(out, indent=2)
+
+
+def _render_markdown(grouped, target: str | None) -> str:
+    """A shareable per-target findings report in Markdown."""
+    scope = f" for `{target}`" if target else ""
+    lines = [f"# TIDoS findings report{scope}", ""]
+    if not grouped:
+        lines.append("_No findings recorded._")
+        return "\n".join(lines) + "\n"
+    total = sum(len(r) for r in grouped.values())
+    lines.append(f"{total} record(s) across {len(grouped)} target(s).")
+    lines.append("")
+    for host in sorted(grouped):
+        rows = _sorted_rows(grouped[host])
+        lines.append(f"## {host}  ({len(rows)} record(s))")
+        lines.append("")
+        last_section = None
+        for label, lvl1, lvl2, lvl3, number, data in rows:
+            section = " / ".join(p for p in (label, lvl1) if p)
+            if section != last_section:
+                lines.append(f"### {section}")
+                lines.append("")
+                last_section = section
+            sub = " / ".join(p for p in (lvl2, lvl3) if p)
+            lines.append(f"**{sub or 'finding'}** (#{number})")
+            lines.append("")
+            for line in _row_text(data).splitlines() or [_row_text(data)]:
+                lines.append(f"- {line}")
+            lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def _render_text(grouped, target: str | None) -> str:
+    """Plain-text (no-colour) rendering for file output."""
+    if not grouped:
+        return "No stored findings.\n"
+    out = []
+    for host in sorted(grouped):
+        out.append(f"Findings for {host}")
+        for label, lvl1, lvl2, lvl3, number, data in _sorted_rows(grouped[host]):
+            path = " / ".join(p for p in (label, lvl1, lvl2, lvl3) if p)
+            out.append(f"\n  {path}  #{number}")
+            for line in _row_text(data).splitlines() or [_row_text(data)]:
+                out.append(f"    - {line}")
+        out.append("")
+    return "\n".join(out) + "\n"
+
+
+def cmd_results(target: str | None, as_json: bool = False,
+                fmt: str = "text", output: str | None = None) -> int:
+    """Show or export findings recorded in the session database, grouped by target.
+
+    fmt is one of text/json/md; `as_json=True` is kept as an alias for fmt="json".
+    With `output`, the rendered report is written to that file instead of stdout.
+    """
     from core.database.database_module import fetch_results
+    if as_json:
+        fmt = "json"
     grouped = fetch_results(variables.database, target)
 
-    if as_json:
-        out = {}
-        for host, rows in grouped.items():
-            out[host] = [
-                {"phase": label, "lvl1": lvl1, "lvl2": lvl2, "lvl3": lvl3,
-                 "number": number,
-                 "data": data.decode(errors="replace") if isinstance(data, bytes) else str(data)}
-                for label, lvl1, lvl2, lvl3, number, data in
-                sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3], r[4]))
-            ]
-        print(json.dumps(out, indent=2))
+    # json, markdown, and any file output are rendered to a single string
+    if output or fmt in ("json", "md"):
+        if fmt == "json":
+            content = _render_json(grouped)
+        elif fmt == "md":
+            content = _render_markdown(grouped, target)
+        else:
+            content = _render_text(grouped, target)
+        if output:
+            try:
+                with open(output, "w", encoding="utf-8") as fh:
+                    fh.write(content)
+            except OSError as e:
+                kit.bad(f"Could not write {output}: {e}")
+                return 1
+            kit.good(f"Wrote {fmt} report to {output}")
+        else:
+            print(content)
         return 0
 
+    # interactive, coloured text to the terminal (default)
     if not grouped:
         if target:
             kit.bad(f"No stored findings for '{target}'.")
@@ -388,20 +492,18 @@ def cmd_results(target: str | None, as_json: bool = False) -> int:
         kit.info("Stored findings by target:")
         for host in sorted(grouped):
             kit.good(f"{host}  ({len(grouped[host])} record(s))")
-        kit.info("View one with: tidos --results <target>")
+        kit.info("View one with: tidos --results <target>  (or export: --results <target> --format md -o report.md)")
         return 0
 
     # a target (substring) given: dump its findings
     for host in sorted(grouped):
         print()
         kit.info(f"Findings for {host}")
-        rows = sorted(grouped[host], key=lambda r: (r[0], r[1], r[2], r[3], r[4]))
-        for label, lvl1, lvl2, lvl3, number, data in rows:
+        for label, lvl1, lvl2, lvl3, number, data in _sorted_rows(grouped[host]):
             path = " / ".join(p for p in (label, lvl1, lvl2, lvl3) if p)
             print()
             kit.good(f"{path}  #{number}")
-            text = data.decode(errors="replace") if isinstance(data, bytes) else str(data)
-            for line in text.splitlines() or [text]:
+            for line in _row_text(data).splitlines() or [_row_text(data)]:
                 kit.bullet(line)
     return 0
 
@@ -442,7 +544,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--results", nargs="?", const="", metavar="TARGET",
                    help="show findings recorded in the database (optionally for one target), then exit")
     p.add_argument("--json", action="store_true",
-                   help="machine-readable JSON output (with --list or --results)")
+                   help="machine-readable JSON output (with --list or --results); alias for --format json")
+    p.add_argument("--format", choices=("text", "json", "md"), default="text",
+                   help="output format for --results: text (default), json, or md (Markdown report)")
+    p.add_argument("-o", "--output", metavar="FILE",
+                   help="write the --results report to FILE instead of stdout")
     p.add_argument("--tor", action="store_true", help="route HTTP through Tor (verified first)")
     p.add_argument("--processes", type=int, metavar="N", help="worker processes for parallel modules")
     p.add_argument("-q", "--quiet", action="store_true", help="do not print the banner")
@@ -484,7 +590,7 @@ def main(argv: list[str]) -> int:
     if args.check:
         return cmd_check()
     if args.results is not None:
-        return cmd_results(args.results or None, args.json)
+        return cmd_results(args.results or None, args.json, args.format, args.output)
     if args.list is not None:
         return cmd_list(args.list or None, args.json)
     if args.info:

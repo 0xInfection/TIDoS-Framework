@@ -50,6 +50,11 @@ INTERNAL_IP_SIGNATURE = (
 
 # US SSN, AAA-GG-SSSS, excluding never-issued ranges (000, 666, 9xx, 00, 0000)
 SOCIAL_SECURITY_SIGNATURE = r"(?<![\w.-])(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![\w-])"
+# NNN-NN-NNNN is a common non-SSN shape (part numbers, date ranges, ID codes), so
+# the SSN hunter reports a match only with social-security wording nearby, the same
+# way the credit-card hunter gates bare digit runs on CARD_CONTEXT_SIGNATURE.
+SOCIAL_SECURITY_CONTEXT_SIGNATURE = (
+    r"(?i)\bssn\b|\bss#|social[\s_-]?security|tax(?:payer)?[\s_-]?id(?:entification)?(?:\s*(?:no|number|#))?")
 
 # Card numbers: either 13-19 contiguous digits, or the printed groupings
 # 4-4-4-4(-3) / 4-6-5 (Amex) / 4-6-4 (Diners) with one consistent separator.
@@ -72,6 +77,11 @@ DISCOVER_CARD_SIGNATURE = r"^6(?:011|5\d{2}|4[4-9]\d)\d{12,15}$"
 DINERS_CARD_SIGNATURE = r"^3(?:0[0-5]|[689]\d)\d{11,16}$"
 JCB_CARD_SIGNATURE = r"^35(?:2[89]|[3-8]\d)\d{12,15}$"
 
+# UnionPay (62, 16-19 digits). Maestro is intentionally limited to its common
+# BINs to avoid the broad 50/56-69 range colliding with MasterCard/Discover.
+UNIONPAY_CARD_SIGNATURE = r"^62\d{14,17}$"
+MAESTRO_CARD_SIGNATURE = r"^(?:5018|5020|5038|5893|6304|6759|676[1-3])\d{8,15}$"
+
 CARD_ISSUERS = (
     ("Visa", VISA_SIGNATURE),
     ("MasterCard", MASTERCARD_SIGNATURE),
@@ -79,6 +89,8 @@ CARD_ISSUERS = (
     ("Discover", DISCOVER_CARD_SIGNATURE),
     ("Diners Club", DINERS_CARD_SIGNATURE),
     ("JCB", JCB_CARD_SIGNATURE),
+    ("UnionPay", UNIONPAY_CARD_SIGNATURE),
+    ("Maestro", MAESTRO_CARD_SIGNATURE),
 )
 
 
@@ -90,6 +102,7 @@ SECRET_SIGNATURES = (
     ("AWS secret access key", r"(?i)aws.{0,20}?(?:secret|private).{0,20}?['\"][0-9a-zA-Z/+]{40}['\"]"),
     ("Google API key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
     ("Google OAuth client ID", r"\b\d+-[0-9a-z_]{32}\.apps\.googleusercontent\.com\b"),
+    ("Google OAuth client secret", r"\bGOCSPX-[0-9A-Za-z_-]{28}\b"),
     ("GCP service account", r"\"type\":\s*\"service_account\""),
     ("Azure storage connection string", r"DefaultEndpointsProtocol=https?;AccountName=[^;]+;AccountKey=[A-Za-z0-9+/=]{40,}"),
     ("Azure SAS token", r"[?&]sig=[A-Za-z0-9%]{40,}(?:&|$)[^\s\"']*?se=\d{4}-\d{2}-\d{2}"),
@@ -102,11 +115,15 @@ SECRET_SIGNATURES = (
     ("PyPI token", r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}\b"),
     # SaaS / messaging / payments
     ("Slack token", r"\bxox[abposr]-[A-Za-z0-9-]{10,72}\b"),
+    ("Slack app-level token", r"\bxapp-\d-[A-Z0-9]+-\d+-[0-9a-f]+\b"),
+    ("Slack token (rotation)", r"\bxoxe[._-][A-Za-z0-9-]{20,}\b"),
     ("Slack webhook", r"https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{20,}"),
     ("Discord webhook", r"https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]{60,}"),
     ("Telegram bot token", r"\b\d{8,10}:AA[0-9A-Za-z_-]{33}\b"),
     ("Stripe secret key", r"\b(?:sk|rk)_live_[0-9a-zA-Z]{24,99}\b"),
     ("Square access token", r"\bEAAA[0-9A-Za-z_-]{60}\b|\bsq0(?:atp|csp)-[0-9A-Za-z_-]{22,43}\b"),
+    # Facebook/Graph access tokens are long (100+ chars) -- distinct from Square's EAAA+60
+    ("Facebook access token", r"\bEAA[A-Za-z0-9]{100,}\b"),
     ("PayPal Braintree token", r"\baccess_token\$production\$[0-9a-z]{16}\$[0-9a-f]{32}\b"),
     ("Shopify token", r"\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b"),
     ("Twilio API key", r"\bSK[0-9a-fA-F]{32}\b"),

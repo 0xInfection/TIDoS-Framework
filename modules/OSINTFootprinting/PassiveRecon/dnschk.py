@@ -156,6 +156,16 @@ def dnschk(web):
     if not records and not history and not ddump:
         kit.bad("No standard publicly recorded DNS records found.")
         return {}
+
+    # feed every hostname we discovered (CNAMEs, mail/name servers, OTX passive
+    # DNS and DNSDumpster host records) into the shared subdomain bus; the feeder
+    # keeps only names under the target domain and drops IPs/wildcards.
+    discovered = set(hosts)
+    discovered.update(records.get("CNAME", []))
+    discovered.update(h for h, _, _ in history)
+    discovered.update(h for _, h, _ in ddump)
+    kit.feed_subdomains(web, discovered, source="DNS / OTX / DNSDumpster")
+
     kit.Recorder(web, kit.PASSIVE, "dnschk")(str({
         **records, "HOST": host_ips, "PASSIVE_DNS": history, "DNSDUMPSTER": ddump}))
     return records
