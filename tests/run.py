@@ -892,6 +892,30 @@ def aid_tests(needle) -> tuple[int, int]:
         ("aid/revshell-port-validation",
          lambda: revshell._port("4444") == 4444 and revshell._port("70000") is None
                  and revshell._port("x") is None),
+        # transport encoding + obfuscation
+        ("aid/revshell-b64-roundtrip",
+         lambda: __import__("base64").b64decode(
+             revshell.b64_wrap("id;whoami").split("echo ")[1].split("|")[0]).decode()
+             == "id;whoami"),
+        ("aid/revshell-hex-roundtrip",
+         lambda: bytes.fromhex(
+             revshell.hex_wrap("id;whoami").split("echo ")[1].split("|")[0]).decode()
+             == "id;whoami"),
+        ("aid/revshell-url-encode", lambda: revshell.url_wrap("a b&c") == "a%20b%26c"),
+        ("aid/revshell-ps-encodedcommand",
+         lambda: __import__("base64").b64decode(
+             revshell.ps_encoded(revshell.ps_script("1.2.3.4", 9001)).split("-EncodedCommand ")[1]
+             ).decode("utf-16-le") == revshell.ps_script("1.2.3.4", 9001)),
+        ("aid/revshell-obfuscate-quote-safe",
+         lambda: revshell.ifs_obfuscate("python3 -c 'a b c'") == "python3${IFS}-c${IFS}'a b c'"),
+        ("aid/revshell-transform-ps-base64",
+         lambda: "-EncodedCommand" in revshell.transform(
+             "powershell", "x", "1.2.3.4", 9001, "base64", False)),
+        ("aid/revshell-transform-ps-skips-hex",
+         lambda: revshell.transform("powershell", "RAW", "1.2.3.4", 9001, "hex", True) == "RAW"),
+        ("aid/revshell-transform-shell-base64",
+         lambda: revshell.transform("python3", "cmd x", "1.2.3.4", 9001, "base64", False)
+                 .startswith("echo ")),
     ]
     return _run_checks(checks, needle)
 
