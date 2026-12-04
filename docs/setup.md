@@ -37,6 +37,7 @@ variable it wants and stops; nothing else is affected.
 | `TIDOS_CHAOS_API_KEY` | `subdom` (optional passive source) | Optional: free with a ProjectDiscovery Cloud account | [cloud.projectdiscovery.io](https://cloud.projectdiscovery.io/) |
 | `TIDOS_DNSDUMPSTER_API_KEY` | `subdom`, `dnschk` (optional source) | Optional: free API key | [dnsdumpster.com](https://dnsdumpster.com/) → API |
 | `TIDOS_ABUSEIPDB_API_KEY` | `threatintel` (optional IP reputation) | Optional: free tier allows 1,000 checks/day | [abuseipdb.com](https://www.abuseipdb.com/account/api) |
+| `TIDOS_NVD_API_KEY` | `webtech`, `servicedetect` (optional: CVE correlation for detected versions works without a key, but a key raises the NVD rate limit from 5 to 50 requests/30s, so correlation runs much faster) | Optional: free | [nvd.nist.gov](https://nvd.nist.gov/developers/request-an-api-key) |
 | `TIDOS_GOOGLE_API_TOKEN` | `googlenum` | Legacy | The Google+ API it queries was shut down in 2019; the module reports that no data is returned. |
 
 ### Setting keys for a session
@@ -113,13 +114,15 @@ only talk to the target itself, with the exceptions noted in the table.
 | `webarchive` | web.archive.org | none |
 | `googleSearch`, `googledorker`, `googlegroups`, `linkedin`, `pastebin` | www.google.com | none |
 | `googlenum` | www.googleapis.com | legacy |
-| `cms` (active) | whatcms.org, in addition to the target | optional |
+| `cms` (active) | whatcms.org, in addition to the target (also fetches `/favicon.ico` for its Shodan hash) | optional |
+| `webtech`, `servicedetect` (scan) | services.nvd.nist.gov (NVD: CVE correlation for the detected product versions); `webtech` also fetches `/favicon.ico` | optional |
 | Anything that crawls, first use only | github.com (downloads Katana; see [install.md](install.md#3-optional-external-tools)) | none |
 | `subdom` (active) | crt.sh and api.hackertarget.com when `PASSIVE=y`, in addition to DNS queries | optional |
 | `piwebenum` (active) | api.hackertarget.com, only when `nping` is not installed | `HACKERTARGET_API_KEY` |
 | `getcensys`, `webscan` (scan) | api.platform.censys.io (looks up the target's IPs) | `CENSYS_API_TOKEN` |
 | `osdetect` (scan) | api.platform.censys.io, only when a token is set, in addition to the target | optional |
-| `shodan` (scan) | api.shodan.io with a key, otherwise internetdb.shodan.io | optional |
+| `shodan` (scan) | api.shodan.io with a key, otherwise internetdb.shodan.io (its hostnames under the target domain feed the shared subdomain list) | optional |
+| `ssltlsscan` (scan) | the target over TLS only; the certificate's DNS SANs under the target domain feed the shared subdomain list | none |
 | `honeypot` (aid) | api.shodan.io (honeyscore) | `SHODAN_API_KEY` |
 | `subdomover` (vlnysis) | crt.sh and api.hackertarget.com when `PASSIVE=y` (the default), plus DNS and HTTP to the subdomains | optional |
 | `cloudflaremisc` (vlnysis) | api.hackertarget.com when `PASSIVE=y` (the default), plus requests to candidate origin IPs | optional |
@@ -220,7 +223,9 @@ Commonly used options:
 | `PROFILE`, `TIMING`, `EXTRA`, `DECOY`, `LEAK` | `nmapmain` | Scan profile (default `basic`; `info` lists all), `-T0`..`-T5`, extra nmap args (output/input/proxy options are rejected), decoys for `evade`, allow scanning with Tor on |
 | `IP`, `NMASK`, `FORCE` | `arpscan` | Network to sweep (CIDR or IP + mask); `FORCE=y` for sweeps larger than /16 |
 | `PORT` | `ssltlsscan`, `sslcert` | TLS port (default: the URL's port for https, else 443) |
-| `PARAM` | injection scanners (`sqli`, `xss`, `lfi`, `rfi`, `phpi`, `rce`, `htmli`, `crlf`, `openredirect`, `ldap`, `xpathi`) | Endpoint to test: `/page.php?id=1`, a full URL, or `POST /login user=a&pass=b`. Every parameter in it is tested. Empty: the target URL's own parameters plus a crawl |
+| `PARAM` | injection scanners (`sqli`, `xss`, `lfi`, `rfi`, `phpi`, `rce`, `htmli`, `crlf`, `openredirect`, `ldap`, `xpathi`, `ssti`, `nosqli`, `ssrf`) | Endpoint to test: `/page.php?id=1`, a full URL, or `POST /login user=a&pass=b`. Every parameter in it is tested. Empty: the target URL's own parameters plus a crawl (reusing endpoints an earlier crawler run shared) |
+| `OOB` | `ssrf`, `xxe` | Out-of-band callback host for blind SSRF/XXE (e.g. `abc.oast.pro`); probes are sent but can only be confirmed on your own listener. For `xxe`, `PARAM` is the XML endpoint (path or URL; empty = the target URL) |
+| `TOKEN`, `WORDLIST` | `jwtcheck` | JWT to analyse (empty = read one from the target's cookies / `Authorization` header); HMAC secret wordlist for the signing-key brute force (default `files/brute-db/jwt_secrets.lst`). All analysis is offline |
 | `DEPTH`, `MAXPOINTS` | injection scanners, `csrf` | Crawl depth when `PARAM` is empty (default 1); cap on parameters tested (default 40) |
 | `COOKIE`, `HEADERS` | `crawler1/2/3`, injection scanners, `csrf`, `pathtrav`, `cookiecheck`, `icors`, `hhi`, info-disclosure modules, `commentssrc` | Authenticated testing. `COOKIE` is a Cookie header (`PHPSESSID=abc; role=x`); `HEADERS` adds request headers, several separated by `\|\|` (`Authorization: Bearer eyJ... \|\| X-Api-Key: k1`). Both go with every request, including the parameter-discovery crawl. These are never prompted for: set them or they're empty. (`sessionfix` only takes `COOKIE`.) |
 | `TECHNIQUE`, `DELAY` | `sqli` | `error`, `boolean`, `time` or `all` (default `error,boolean`; time-based is opt-in because sleep payloads load the target's database); sleep seconds for `time` |

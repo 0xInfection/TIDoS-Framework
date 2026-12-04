@@ -70,6 +70,21 @@ SIGNATURES = [(re.compile(rx, re.I), name) for rx, name in SIGNATURES]
 READ_SIZE = 2048
 BANNER_WIDTH = 60
 
+# "nginx/1.18.0", "OpenSSH_8.9p1", "Apache/2.4.49" -> (name, version)
+PRODUCT_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.]*?)[ /_-]v?(\d+\.\d+(?:\.\d+)?)")
+# bare transport/protocol tokens carry a protocol version, not a product one
+PROTOCOL_STOP = {"http", "ssh", "tls", "ssl", "smtp", "ftp", "ftpd", "imap", "pop", "pop3"}
+
+
+def banner_products(rows: list[tuple[int, str, str]]) -> list[str]:
+    """'name version' strings from the grabbed banners, for a CVE lookup."""
+    products = []
+    for _, _, banner in rows:
+        for name, version in PRODUCT_RE.findall(banner):
+            if name.lower() not in PROTOCOL_STOP:
+                products.append(f"{name} {version}")
+    return list(dict.fromkeys(products))
+
 
 def _read(sock) -> bytes:
     try:
@@ -187,6 +202,10 @@ def servicedetect(web):
         report(rows)
         record("Port:Service >>\n" + "\n".join(
             f"{p}:{name}" + (f" | {banner}" if banner else "") for p, name, banner in rows))
+        cves = kit.correlate_cves(banner_products(rows))
+        for product, hits in cves.items():
+            record(f"CVEs ({product}) >> " + ", ".join(
+                cid + (f" (CVSS {cvss})" if cvss else "") for cid, cvss, _ in hits))
     else:
         kit.bad("No open ports found!")
         record("No open ports found.")

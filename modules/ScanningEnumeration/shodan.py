@@ -162,13 +162,14 @@ def show_service(item: dict) -> str:
     return "\n".join(stored)
 
 
-def shodan_host(ip: str, key: str) -> list[str] | None:
+def shodan_host(web, ip: str, key: str) -> list[str] | None:
     status, data = fetch(SHODAN + ip, {"key": key})
     if status is None:
         return None
     if status == 404 or not data:
         kit.bad(f"Shodan has no information about {ip}.")
         return []
+    kit.feed_subdomains(web, data.get("hostnames") or [], source="Shodan")
 
     summary = [("Organization", data.get("org")), ("ISP", data.get("isp")),
                ("ASN", data.get("asn")), ("OS", data.get("os")),
@@ -201,7 +202,7 @@ def shodan_host(ip: str, key: str) -> list[str] | None:
 # free (keyless) InternetDB record
 # --------------------------------------------------------------------------
 
-def internetdb(ip: str) -> list[str] | None:
+def internetdb(web, ip: str) -> list[str] | None:
     kit.warn("No SHODAN_API_KEY: using the free InternetDB (ports, CPEs, tags and CVEs; no banners).")
     status, data = fetch(INTERNETDB + ip)
     if status is None:
@@ -209,6 +210,7 @@ def internetdb(ip: str) -> list[str] | None:
     if status == 404 or not data:
         kit.bad(f"InternetDB has no information about {ip}.")
         return []
+    kit.feed_subdomains(web, data.get("hostnames") or [], source="Shodan InternetDB")
     rows = [("Ports", ", ".join(map(str, data.get("ports") or []))),
             ("CPEs", ", ".join(data.get("cpes") or [])),
             ("Hostnames", ", ".join(data.get("hostnames") or [])),
@@ -232,7 +234,7 @@ def shodan_intel(web):
     kit.found("Target IP", ip)
     key = kit.apikey("SHODAN_API_KEY", quiet=True)
     kit.info("Querying Shodan..." if key else "Querying Shodan InternetDB (free)...")
-    lines = shodan_host(ip, key) if key else internetdb(ip)
+    lines = shodan_host(web, ip, key) if key else internetdb(web, ip)
     if lines is None:
         return []
 

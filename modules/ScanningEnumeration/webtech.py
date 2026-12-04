@@ -258,6 +258,19 @@ def fingerprint(headers, cookies, html) -> dict[str, dict[str, str]]:
     return result
 
 
+def versioned_products(headers, result) -> list[str]:
+    """'name version' strings worth a CVE lookup (anything carrying a version)."""
+    products = []
+    server = headers.get("Server", "").strip()
+    if server:
+        products.append(server.replace("/", " "))
+    for techs in result.values():
+        for tech, version in techs.items():
+            if version:
+                products.append(f"{tech} {version}")
+    return list(dict.fromkeys(products))
+
+
 def webtech(web):
     pscan("web technologies")
     url = kit.url(web)
@@ -282,6 +295,16 @@ def webtech(web):
         names = ", ".join(f"{t} {v}".strip() for t, v in techs.items())
         kit.found(cat, names)
         record(f"{cat} :> {names}")
+
+    fav = kit.favicon_hash(web)
+    if fav is not None:
+        record(f"favicon.hash :> {fav}")
+
+    cves = kit.correlate_cves(versioned_products(resp.headers, result))
+    for product, hits in cves.items():
+        record(f"CVEs ({product}) :> " + ", ".join(
+            cid + (f" (CVSS {cvss})" if cvss else "") for cid, cvss, _ in hits))
+
     kit.good("Fingerprinting done!")
     return result
 

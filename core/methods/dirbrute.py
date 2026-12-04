@@ -64,13 +64,21 @@ def scan(target, paths: list[str], workers: int | None = None,
     session = kit.http(timeout=7)
     workers = max(1, min(workers or variables.processes, 32))
 
-    baseline = _probe(session, f"{base}/{uuid.uuid4().hex}")
+    # Probe several certainly-missing paths to learn the server's "not found"
+    # behaviour. Some servers soft-404 with a 200 whose body embeds the path, so
+    # sizes vary between probes -- we filter on a size band, not an exact match.
+    probes = [p for p in (_probe(session, f"{base}/{uuid.uuid4().hex}") for _ in range(3)) if p]
+    soft_codes = {st for st, _ in probes if st in codes}
+    soft_sizes = [sz for st, sz in probes if st in codes]
+    if soft_codes and not quiet:
+        kit.warn(f"Server answers {sorted(soft_codes)} for non-existent paths (soft 404); "
+                 "filtering look-alike responses so results stay meaningful.")
 
     def is_hit(status: int, size: int) -> bool:
         if status not in codes:
             return False
-        if baseline and status == baseline[0] and size == baseline[1]:
-            return False  # looks exactly like a 404 page
+        if status in soft_codes and any(abs(size - s) <= max(64, s // 20) for s in soft_sizes):
+            return False  # same status and ~same size as a known soft-404 page
         return True
 
     hits: list[Hit] = []

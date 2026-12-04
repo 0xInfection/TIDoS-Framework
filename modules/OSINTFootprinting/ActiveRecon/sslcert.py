@@ -122,6 +122,11 @@ def sslcert(web):
     kit.good("Certificate retrieved")
     kit.kv_table(details)
     record("\n".join(f"{k} :> {v}" for k, v in details if v not in (None, "")))
+
+    # the certificate's DNS SANs are real hostnames: feed them to the shared
+    # subdomain list so Subdomain Takeover / Same-Site Scripting can use them.
+    kit.feed_subdomains(web, [v for k, v in cert.get("subjectAltName", ()) if k == "DNS"],
+                        source="the TLS certificate")
     return cert
 
 

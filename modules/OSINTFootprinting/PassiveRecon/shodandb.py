@@ -66,6 +66,7 @@ def shodandb(web):
         kit.found("Open ports", ", ".join(str(p) for p in ports))
     if hostnames:
         kit.found("Hostnames", ", ".join(hostnames))
+        kit.feed_subdomains(web, hostnames, source="Shodan InternetDB")
     if tags:
         kit.found("Tags", ", ".join(tags))
     if cpes:

@@ -198,22 +198,24 @@ def _name(x509_name) -> str:
         return str(x509_name)
 
 
-def report_certificate(scan, lines):
+def report_certificate(scan, lines) -> list[str]:
+    """Print the leaf certificate; return its DNS SAN hostnames (for the bus)."""
     res = attempt(scan, "certificate_info")
     if not res or not res.certificate_deployments:
-        return
+        return []
     dep = res.certificate_deployments[0]
     chain = dep.received_certificate_chain
     if not chain:
-        return
+        return []
     leaf = chain[0]
     from cryptography import x509
     from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
+    dns_sans: list[str] = []
     try:
         sans = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        alt = ", ".join(str(v) for v in sans.get_values_for_type(x509.DNSName) + [
-            str(i) for i in sans.get_values_for_type(x509.IPAddress)])
+        dns_sans = [str(v) for v in sans.get_values_for_type(x509.DNSName)]
+        alt = ", ".join(dns_sans + [str(i) for i in sans.get_values_for_type(x509.IPAddress)])
     except x509.ExtensionNotFound:
         alt = ""
     key = leaf.public_key()
@@ -252,6 +254,7 @@ def report_certificate(scan, lines):
         kit.warn(f"The certificate is signed with {sig_hash.upper()}.")
     if isinstance(key, rsa.RSAPublicKey) and key.key_size < 2048:
         kit.warn(f"Weak RSA key ({key.key_size} bits).")
+    return dns_sans
 
 
 def report_vulnerabilities(scan, lines):
@@ -359,8 +362,10 @@ def ssltlsscan(web):
         kit.good(f"TLS service found (highest version: {probe.highest_tls_version_supported.name}, "
                  f"cipher: {probe.cipher_suite_supported})")
         report_protocols(scan, lines)
-        report_certificate(scan, lines)
+        dns_sans = report_certificate(scan, lines)
         report_vulnerabilities(scan, lines)
+        # the certificate's DNS SANs are real hostnames: share them.
+        kit.feed_subdomains(web, dns_sans, source="the TLS certificate")
 
     if lines:
         record(lines)

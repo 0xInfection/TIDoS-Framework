@@ -402,6 +402,12 @@ def run(target, properties: dict, depth: int, lvl2: str) -> Result:
     urls = [u for u in res.urls if u not in res.soft404]
     saved = urls + sorted(res.external) if external else urls
     kit.Recorder(target, kit.CRAWL, lvl2)(saved)
+    # share the parameterised endpoints on the "endpoints" bus so the injection
+    # modules (SQLi/XSS/LFI...) can test them without crawling the site again.
+    if res.params:
+        kit.info(f"Adding {len(res.params)} parameterised endpoint(s) to the shared "
+                 "endpoint list (reused by the injection modules).")
+        kit.Recorder(target, kit.CRAWL, "endpoints")(res.params)
     path = write_links(target, urls)
     kit.good(f"Crawl done: {len(urls)} in-scope URL(s) saved to {path}")
     return res

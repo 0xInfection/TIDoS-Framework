@@ -424,10 +424,11 @@ def db_tests(needle) -> tuple[int, int]:
     H = "databus-xyz.test"
     tgt = target("http://" + H)
 
-    # producer path: Subdomain Gatherer records subdomains; a later batch wins
+    # producer path: Subdomain Gatherer records subdomains; batches are unioned
     rec = kit.Recorder(tgt, kit.ACTIVE, "subdom")
     rec(["a." + H, "b." + H])
     rec(["c." + H])
+    ALL = ["a." + H, "b." + H, "c." + H]
 
     def guard():
         try:
@@ -452,12 +453,12 @@ def db_tests(needle) -> tuple[int, int]:
         ("db/phase-label",
          lambda: all(r[0] == "Reconnaissance & OSINT" for r in fetch_results(DB, H)[H])),
         ("db/unknown-table-guard", guard),
-        ("databus/recorded-newest-batch",
-         lambda: kit.recorded(tgt, kit.ACTIVE, "subdom") == ["c." + H]),
+        ("databus/recorded-union",
+         lambda: kit.recorded(tgt, kit.ACTIVE, "subdom") == ALL),
         ("databus/subdomover-reads-db",
-         lambda: _capture(subdomover.saved_list, tgt)[0] == {"c." + H}),
+         lambda: _capture(subdomover.saved_list, tgt)[0] == set(ALL)),
         ("databus/ssscript-reads-db",
-         lambda: _capture(ssscript.known_subdomains, tgt)[0] == ["c." + H]),
+         lambda: _capture(ssscript.known_subdomains, tgt)[0] == ALL),
         ("databus/empty-for-unknown-host", unknown_host),
     ]
     return _run_checks(checks, needle)
@@ -662,6 +663,138 @@ def osint_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def active_tests(needle) -> tuple[int, int]:
+    """Pure helpers behind the ActiveRecon improvements: favicon MurmurHash3,
+    port-scan banner parsing, and TRACE/XST detection."""
+    from core.methods.portscan import _parse_banner
+    from modules.OSINTFootprinting.ActiveRecon.cms import mmh3_32
+    from modules.OSINTFootprinting.ActiveRecon.httpmethods import trace_echoed
+
+    checks = [
+        # MurmurHash3 x86_32 must match mmh3.hash exactly (Shodan favicon hashes)
+        ("active/mmh3-known", lambda: mmh3_32(b"hello") == 613153351),
+        ("active/mmh3-empty", lambda: mmh3_32(b"") == 0),
+        ("active/mmh3-signed", lambda: mmh3_32(b"foo") == -156908512),
+        ("active/banner-http-server",
+         lambda: _parse_banner(b"HTTP/1.1 200 OK\r\nServer: nginx/1.18.0\r\n\r\n", True)
+                 == "nginx/1.18.0"),
+        ("active/banner-http-no-server",
+         lambda: _parse_banner(b"HTTP/1.1 403 Forbidden\r\nDate: x\r\n\r\n", True)
+                 == "HTTP/1.1 403 Forbidden"),
+        ("active/banner-service",
+         lambda: _parse_banner(b"SSH-2.0-OpenSSH_8.9p1 Ubuntu\r\n", False)
+                 == "SSH-2.0-OpenSSH_8.9p1 Ubuntu"),
+        ("active/banner-none", lambda: _parse_banner(b"", False) == ""),
+        ("active/trace-echoed",
+         lambda: trace_echoed(200, "TRACE / HTTP/1.1\r\nHost: x\r\n") is True),
+        ("active/trace-not-echoed",
+         lambda: trace_echoed(405, "Method Not Allowed") is False),
+    ]
+    return _run_checks(checks, needle)
+
+
+def scan_tests(needle) -> tuple[int, int]:
+    """Pure helpers behind the ScanningEnumeration improvements: NVD CVE parsing
+    and ranking, version extraction for CVE correlation, and the subdomain feeder."""
+    from core.methods.modkit import _nvd_cvss, nvd_cves, correlate_cves
+    from modules.ScanningEnumeration.webtech import versioned_products
+    servicedetect = importlib.import_module(
+        "modules.ScanningEnumeration.0x01-PortScanning.servicedetect")
+
+    class _R:
+        def __init__(self, json_data=None, status=200):
+            self._j, self.status_code = json_data, status
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._j
+
+    class _S:
+        def __init__(self, *r):
+            self._r = list(r)
+
+        def get(self, *a, **k):
+            return self._r.pop(0) if len(self._r) > 1 else self._r[0]
+
+    NVD_JSON = {"vulnerabilities": [
+        {"cve": {"id": "CVE-2021-1",
+                 "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 7.5, "baseSeverity": "HIGH"}}]}}},
+        {"cve": {"id": "CVE-2021-2",
+                 "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8, "baseSeverity": "CRITICAL"}}]}}},
+        {"cve": {"id": "CVE-2021-3", "metrics": {}}},
+    ]}
+
+    def nvd_rank():
+        saved_http, saved_thr = kit.http, kit._nvd_throttle
+        kit.http = lambda *a, **k: _S(_R(NVD_JSON))
+        kit._nvd_throttle = lambda: None
+        try:
+            return nvd_cves(keyword="nginx 1.18.0") == [
+                ("CVE-2021-2", "9.8", "CRITICAL"), ("CVE-2021-1", "7.5", "HIGH"),
+                ("CVE-2021-3", "", "")]
+        finally:
+            kit.http, kit._nvd_throttle = saved_http, saved_thr
+
+    def nvd_rate_limited():
+        saved_http, saved_thr = kit.http, kit._nvd_throttle
+        kit.http = lambda *a, **k: _S(_R(None, 429))
+        kit._nvd_throttle = lambda: None
+        try:
+            return nvd_cves(keyword="x 1.0") is None
+        finally:
+            kit.http, kit._nvd_throttle = saved_http, saved_thr
+
+    def correlate_filters():
+        saved = kit.nvd_cves
+        kit.nvd_cves = lambda keyword="", **k: {
+            "nginx 1.18.0": [("CVE-1", "9.8", "CRITICAL")]}.get(keyword, [])
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                # "jQuery" has no version -> never queried; "Apache 2.4.49" -> no hit
+                res = correlate_cves(["nginx 1.18.0", "jQuery", "Apache 2.4.49"])
+        finally:
+            kit.nvd_cves = saved
+        return res == {"nginx 1.18.0": [("CVE-1", "9.8", "CRITICAL")]}
+
+    def feed_filter():
+        out = io.StringIO()
+        with redirect_stdout(out):
+            kept = kit.feed_subdomains(target("http://example.com"), [
+                "A.Example.com", "www.example.com", "1.2.3.4", "*.example.com",
+                "evil.net", "example.com"])
+        return kept == ["a.example.com", "example.com", "www.example.com"]
+
+    checks = [
+        ("scan/nvd-cvss-v31",
+         lambda: _nvd_cvss({"cvssMetricV31": [{"cvssData": {"baseScore": 9.8,
+                                                            "baseSeverity": "critical"}}]}) == ("9.8", "CRITICAL")),
+        ("scan/nvd-cvss-v2-fallback",
+         lambda: _nvd_cvss({"cvssMetricV2": [{"cvssData": {"baseScore": 5.0},
+                                              "baseSeverity": "MEDIUM"}]}) == ("5.0", "MEDIUM")),
+        ("scan/nvd-cvss-none", lambda: _nvd_cvss({}) == ("", "")),
+        ("scan/nvd-ranks-worst-first", nvd_rank),
+        ("scan/nvd-rate-limited-none", nvd_rate_limited),
+        ("scan/correlate-skips-unversioned", correlate_filters),
+        ("scan/servicedetect-banner-products",
+         lambda: servicedetect.banner_products([
+             (22, "ssh", "SSH-2.0-OpenSSH_8.9p1 Ubuntu"),
+             (80, "http", "HTTP/1.1 200 OK (nginx/1.18.0)"),
+             (443, "https", "Apache/2.4.49")])
+             == ["OpenSSH 8.9", "nginx 1.18.0", "Apache 2.4.49"]),
+        ("scan/servicedetect-banner-protocol-only",
+         lambda: servicedetect.banner_products([(22, "ssh", "SSH-2.0 only")]) == []),
+        ("scan/webtech-versioned-products",
+         lambda: versioned_products({"Server": "nginx/1.18.0"},
+                                    {"Language": {"PHP": "7.4"}, "CMS": {"WordPress": ""}})
+             == ["nginx 1.18.0", "PHP 7.4"]),
+        ("scan/feed-subdomains-domain-filter", feed_filter),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -695,6 +828,12 @@ def main():
         print(f"\n{DIM}== OSINT enrichment tests (IP/network/threat parsers) =={RST}")
         po, fo = osint_tests(args.needle)
 
+        print(f"\n{DIM}== ActiveRecon tests (favicon hash, banners, TRACE) =={RST}")
+        pa, fa = active_tests(args.needle)
+
+        print(f"\n{DIM}== Scanning tests (NVD CVE correlation, version/subdomain feeds) =={RST}")
+        psc, fsc = scan_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -702,14 +841,16 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
           f"cli: {pc} ok, {RED if fc else DIM}{fc} bad{RST}  |  "
           f"db: {pd} ok, {RED if fd else DIM}{fd} bad{RST}  |  "
           f"sources: {ps} ok, {RED if fs else DIM}{fs} bad{RST}  |  "
-          f"osint: {po} ok, {RED if fo else DIM}{fo} bad{RST}"
+          f"osint: {po} ok, {RED if fo else DIM}{fo} bad{RST}  |  "
+          f"active: {pa} ok, {RED if fa else DIM}{fa} bad{RST}  |  "
+          f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0

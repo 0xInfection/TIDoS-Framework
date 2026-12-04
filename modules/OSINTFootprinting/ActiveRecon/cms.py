@@ -18,9 +18,15 @@ import requests
 from core.methods import modkit as kit
 from core.methods.print import posintact
 
+# favicon hashing lives in modkit now (shared with the web-tech fingerprinter);
+# re-exported here so callers and tests can still reach it from this module.
+mmh3_32 = kit.mmh3_32
+favicon = kit.favicon_hash
+
 info = ("This module tries to determine if the target is running a CMS. It asks the "
-        "WhatCMS.org API (needs WHATCMS_ACCESS_TOKEN) and fingerprints the page "
-        "headers and HTML locally with builtwith.")
+        "WhatCMS.org API (needs WHATCMS_ACCESS_TOKEN), fingerprints the page headers "
+        "and HTML locally with builtwith, and computes the favicon hash "
+        "(Shodan http.favicon.hash) so the stack can be pivoted on even behind a CDN.")
 searchinfo = "CMS Detector"
 properties = {}
 
@@ -87,13 +93,18 @@ def cms(web):
         if name not in detected:
             detected.append(name)
 
+    fav = favicon(web)
+
+    lines = list(detected)
+    if fav is not None:
+        lines.append(f"favicon.hash: {fav}")
     if detected:
-        record(detected)
-    elif local is None:
+        record(lines)
+    elif local is None and fav is None:
         kit.bad("Could not determine the CMS.")
     else:
         kit.bad(f"{kit.url(web)} doesn't seem to use a CMS")
-        record("No CMS detected.")
+        record(lines or "No CMS detected.")
     kit.good("CMS detection module completed!")
     return detected
 

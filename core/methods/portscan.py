@@ -90,6 +90,58 @@ def service(port: int, proto: str = "tcp") -> str:
         return "unknown"
 
 
+# Cleartext HTTP ports -- we send a HEAD here to read the Server header. TLS
+# ports (443, 8443, ...) are intentionally excluded: a plaintext probe gets no
+# banner, and their certificate is covered by the sslcert module.
+HTTP_PORTS = {80, 81, 591, 2080, 2480, 3080, 4080, 5080, 7001, 8000, 8008,
+              8080, 8081, 8088, 8180, 8280, 8888, 9080, 10000}
+
+
+def _parse_banner(data: bytes, http: bool) -> str:
+    """One readable line from a raw banner: the Server header for HTTP, else the
+    service's greeting (SSH/FTP/SMTP/... announce themselves on connect)."""
+    text = data.decode("latin-1", "replace")
+    if http:
+        for line in text.splitlines():
+            if line.lower().startswith("server:"):
+                return line.split(":", 1)[1].strip()
+        first = text.splitlines()[0].strip() if text.strip() else ""
+        return first if first.startswith("HTTP") else ""
+    for line in text.splitlines():
+        clean = "".join(c for c in line if c.isprintable()).strip()
+        if clean:
+            return clean[:120]
+    return ""
+
+
+def banner(ip: str, port: int, timeout: float = 2.0) -> str:
+    """Best-effort service banner from an open port ('' when none is offered)."""
+    http = port in HTTP_PORTS
+    try:
+        with socket.create_connection((ip, port), timeout=timeout) as s:
+            s.settimeout(timeout)
+            if http:
+                try:
+                    s.sendall(f"HEAD / HTTP/1.0\r\nHost: {ip}\r\n\r\n".encode())
+                except OSError:
+                    return ""
+            try:
+                data = s.recv(512)
+            except OSError:
+                return ""
+    except OSError:
+        return ""
+    return _parse_banner(data, http)
+
+
+def grab_banners(ip: str, ports: list[int]) -> dict[int, str]:
+    """Concurrently grab banners for the given open ports; only non-empty kept."""
+    if not ports:
+        return {}
+    with ThreadPoolExecutor(max_workers=max(1, min(len(ports), 16))) as pool:
+        return {p: b for p, b in pool.map(lambda p: (p, banner(ip, p)), ports) if b}
+
+
 def warn_tor() -> None:
     if variables.tor:
         kit.warn("Port scans connect directly (not via the SOCKS proxy) and do NOT go through Tor.")
@@ -135,7 +187,16 @@ def run(web, properties: dict, section: tuple, lvl2: str) -> list:
         kit.good(f"{len(open_ports)} port(s) open")
         print()
         report((p, "OPEN") for p in open_ports)
-        record(f"Open Ports: {open_ports}")
+        kit.info("Grabbing service banners from the open ports...")
+        banners = grab_banners(ip, open_ports)
+        if banners:
+            kit.good(f"Identified {len(banners)} service banner(s):")
+            for p in sorted(banners):
+                kit.bullet(f"{p}/{service(p)}: {banners[p]}")
+        else:
+            kit.info("No service banners were offered.")
+        record([f"Open ports: {open_ports}"]
+               + [f"{p}/{service(p)}: {banners[p]}" for p in sorted(banners)])
     else:
         kit.bad("No open ports found!")
         record("No open ports found.")

@@ -158,6 +158,22 @@ def discover(target, properties: dict, key: str = "PARAM") -> list[Point]:
         return points[:limit]
 
     points = from_url(kit.url(target))  # vicadd https://host/page?id=1
+
+    # reuse endpoints an earlier crawler run (scanning phase) already shared on
+    # the "endpoints" bus -- no need to crawl the site a second time.
+    bus = kit.recorded(target, kit.CRAWL, "endpoints")
+    if bus:
+        kit.info(f"Reusing {len(bus)} endpoint(s) discovered by an earlier crawl "
+                 "(run a crawler module to refresh them).")
+        for url in bus:
+            points += from_url(url)
+        points = _dedupe(points)
+        if len(points) > limit:
+            kit.warn(f"{len(points)} injection points found; testing the first {limit} (raise MAXPOINTS).")
+        else:
+            kit.info(f"{len(points)} injection point(s) found.")
+        return points[:limit]
+
     depth = max(0, kit.integer(properties, "DEPTH", "Crawl depth", DEFAULT_DEPTH))
     from core.methods import crawler  # late import: crawler pulls in bs4/lxml
     kit.info(f"No PARAM set; crawling {kit.url(target)} (depth {depth}) for parameters...")
