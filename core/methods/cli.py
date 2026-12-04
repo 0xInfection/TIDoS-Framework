@@ -446,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tor", action="store_true", help="route HTTP through Tor (verified first)")
     p.add_argument("--processes", type=int, metavar="N", help="worker processes for parallel modules")
     p.add_argument("-q", "--quiet", action="store_true", help="do not print the banner")
+    p.add_argument("--no-colours", "--no-colors", dest="no_colours", action="store_true",
+                   help="disable ANSI colour output (also respects the NO_COLOR env var)")
     return p
 
 
@@ -471,6 +473,10 @@ def main(argv: list[str]) -> int:
     """Entry point for non-interactive use. Returns a process exit code."""
     from core.methods import print as prnt
     args = build_parser().parse_args(argv)
+
+    prnt.install_colour_filter()          # idempotent; harmless if already installed
+    if args.no_colours:
+        variables.colour = False
 
     if not args.quiet and not args.json:
         prnt.banner()

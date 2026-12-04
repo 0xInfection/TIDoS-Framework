@@ -71,6 +71,9 @@ processes = multiprocessing.cpu_count()
 interface = "wlp4s0"
 tor = False
 initip = ""
+# ANSI colour output; honours the NO_COLOR convention (and TIDOS_NO_COLOUR).
+# The CLI --no-colours flag and the console `colour` command toggle it too.
+colour = not (os.environ.get("NO_COLOR") or os.environ.get("TIDOS_NO_COLOUR"))
 
 modir =os.path.dirname(os.path.realpath(__file__)) + "/../modules/"
 sploidir = os.path.dirname(os.path.realpath(__file__)) + "/../modules/SploitLoot/"

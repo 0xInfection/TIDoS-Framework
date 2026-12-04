@@ -272,7 +272,14 @@ usage: tidos [-h] [-u URL] [-m PATH] [--set OPT=VALUE] [--list [CATEGORY]]
   --tor               route HTTP through Tor (verified first)
   --processes N       worker processes for parallel modules
   -q, --quiet         do not print the banner
+  --no-colours        disable ANSI colour output (also honours the NO_COLOR
+                      environment variable; --no-colors is accepted too)
 ```
+
+Colour can also be turned off without the flag by exporting `NO_COLOR=1` (the
+[NO_COLOR convention](https://no-color.org/)), and toggled inside the
+interactive console with the `colour on|off` command (aliases: `colours`,
+`color`, `colors`).
 
 ## Notes
 

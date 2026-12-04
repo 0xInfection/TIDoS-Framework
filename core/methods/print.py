@@ -47,6 +47,34 @@ def clear():
         print("\033[3J\033[H\033[2J", end="", flush=True)
 
 
+# Strip SGR colour codes at the output boundary when colour is off, so a single
+# flag controls every module without touching how any of them print. Cursor and
+# clear sequences (…H/…J/…K) are left intact, so the screen still clears.
+_SGR = re.compile("\x1b\\[[0-9;]*m")
+
+
+class _ColourFilter:
+    def __init__(self, stream):
+        self._stream = stream
+
+    def write(self, text):
+        if not vars.colour and isinstance(text, str):
+            text = _SGR.sub("", text)
+        return self._stream.write(text)
+
+    def flush(self):
+        self._stream.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+def install_colour_filter():
+    """Route stdout through the colour filter once (idempotent)."""
+    if not isinstance(sys.stdout, _ColourFilter):
+        sys.stdout = _ColourFilter(sys.stdout)
+
+
 def loadstyle():
     success = False
     thread = threading.Thread(target=fetchinit, args=(1,))

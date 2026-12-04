@@ -217,6 +217,35 @@ class TIDcon(Cmd):
   Clear the terminal using the native 'clear' or 'cls' command.
 """)
 
+    def do_colour(self, inp):
+        arg = inp.strip().lower()
+        if arg in ("off", "no", "0", "false"):
+            varis.colour = False
+        elif arg in ("on", "yes", "1", "true"):
+            varis.colour = True
+        else:
+            varis.colour = not varis.colour
+        print(" [+] Colours {}.".format("enabled" if varis.colour else "disabled"))
+
+    do_colours = do_colour
+    do_color = do_colour
+    do_colors = do_colour
+
+    def help_colour(self):
+        print("""
+  colour
+  --------
+
+  Toggle ANSI colour output for the session.
+  Syntax: colour [on|off]   (no argument flips the current setting)
+
+  Aliases: colours, color, colors. The --no-colours CLI flag and the NO_COLOR
+  environment variable do the same for non-interactive runs.
+""")
+    help_colours = help_colour
+    help_color = help_colour
+    help_colors = help_colour
+
     def do_tor(self, inp, shell=None):
         # prompt only on a terminal; unattended runs (CLI -p, VAL files) never block
         if shell is None:
@@ -675,6 +704,7 @@ def main():
     # repository root, so anchor there -- this lets the installed `tidos`
     # command work from any directory, not just the checkout.
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    prnt.install_colour_filter()   # one switch for colour, honoured everywhere
     prnt.clear()
     # POSIX only: Linux and macOS are supported (several modules need root, and
     # the console relies on os.geteuid / POSIX shells).
