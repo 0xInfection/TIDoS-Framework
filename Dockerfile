@@ -22,12 +22,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH
 
-# System packages the modules shell out to or build against.
+# System packages the modules shell out to or build against. Python deps ship
+# manylinux wheels, but build-essential/python3-dev stay as a safety net for any
+# source-only transitive dependency. (pillow replaced py3exiv2 and PyMySQL is
+# pure-Python, so libexiv2-dev / default-libmysqlclient-dev are no longer needed.)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-dev \
-        build-essential pkg-config \
-        libxml2 libexiv2-dev default-libmysqlclient-dev \
+        build-essential pkg-config libxml2 \
         nmap tcpdump dnsutils traceroute iputils-ping tor \
         git ca-certificates \
     && rm -rf /var/lib/apt/lists/*

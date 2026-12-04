@@ -194,7 +194,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(f"you said {v}", ctype="text/plain")
             if path == "/x/stripped":   # removes tags and quotes entirely
                 import re
-                return self.send(PAGE.format(f'<p>{re.sub(r"[<>\"\']", "", v)}</p><input value="{re.sub(r"[<>\"\']", "", v)}">'))
+                # hoisted out of the f-string: a backslash inside an f-string
+                # expression is a SyntaxError before Python 3.12
+                cleaned = re.sub(r"[<>\"']", "", v)
+                return self.send(PAGE.format(f'<p>{cleaned}</p><input value="{cleaned}">'))
             if path == "/x/uasafe":
                 return self.send(PAGE.format(f"<p>Your browser: {html.escape(self.headers.get('User-Agent', ''))}</p>"))
             if path == "/":

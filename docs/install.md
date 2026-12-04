@@ -1,6 +1,7 @@
 # Installing TIDoS
 
-TIDoS runs on **Linux** and **macOS** with **Python 3.7+**. The console must run
+TIDoS runs on **Linux** and **macOS** with **Python 3.11+** (CI covers 3.11, 3.12
+and 3.13). The console must run
 as **root**, because several modules open raw sockets (port scans, ARP,
 traceroute). On macOS, install the external tools with Homebrew (`brew install
 nmap tcpdump tor`, etc.) and use the local checkout below — the global `/opt`
@@ -51,9 +52,9 @@ What the system tools are used for:
 | `tcpdump` | scapy-based scanners |
 
 Python packages worth knowing about: `scapy` powers the raw scanners and
-`arpscan`. `sslyze` powers `ssltlsscan`; current sslyze releases need
-**Python 3.9+**, and on 3.7/3.8 the module falls back to a basic stdlib
-protocol check. `PySocks` is required for `tor on`. `paramiko` and `PyMySQL`
+`arpscan`. `sslyze` powers `ssltlsscan`; if it is not installed the module
+falls back to a basic stdlib protocol check. `PySocks` is required for `tor on`.
+`paramiko` and `PyMySQL`
 power `sshbrute` and `sqlbrute`; without them those two modules say so and stop.
 `Pillow` powers the `imgext` (aid) EXIF/GPS reader; without it the module says so
 and stops.
