@@ -57,7 +57,8 @@ SOCIAL_SECURITY_SIGNATURE = r"(?<![\w.-])(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0
 # the SSN hunter reports a match only with social-security wording nearby, the same
 # way the credit-card hunter gates bare digit runs on CARD_CONTEXT_SIGNATURE.
 SOCIAL_SECURITY_CONTEXT_SIGNATURE = (
-    r"(?i)\bssn\b|\bss#|social[\s_-]?security|tax(?:payer)?[\s_-]?id(?:entification)?(?:\s*(?:no|number|#))?")
+    r"(?i)\bssns?\b|\bss#|\bsocial[\s_-]?security\b|"
+    r"\btax(?:payer)?[\s_-]?id(?:entification)?\b(?:\s*(?:no|number|#))?")
 
 # Card numbers: either 13-19 contiguous digits, or the printed groupings
 # 4-4-4-4(-3) / 4-6-5 (Amex) / 4-6-4 (Diners) with one consistent separator.
