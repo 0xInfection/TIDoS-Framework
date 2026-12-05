@@ -26,10 +26,18 @@ searchinfo = "HSTS Check"
 properties = {}
 
 
+def _port(parts):
+    """urlsplit(...).port, but None instead of a ValueError on a malformed port."""
+    try:
+        return parts.port
+    except ValueError:
+        return None
+
+
 def with_scheme(url, scheme):
     parts = urlsplit(url)
     netloc = parts.netloc
-    if parts.port in (80, 443):
+    if _port(parts) in (80, 443):
         netloc = netloc.rsplit(":", 1)[0]
     return urlunsplit((scheme, netloc, parts.path or "/", parts.query, ""))
 
@@ -41,7 +49,7 @@ def hsts(web):
     url = kit.url(web)
     lines = []
 
-    if urlsplit(url).scheme == "http" and urlsplit(url).port not in (None, 80):
+    if urlsplit(url).scheme == "http" and _port(urlsplit(url)) not in (None, 80):
         kit.bad("Target is plain HTTP on a non-standard port: HSTS is not applicable.")
         record("Plain HTTP on a non-standard port: HSTS not applicable.")
         return

@@ -40,7 +40,8 @@ def encodings(text: str) -> list[tuple[str, str]]:
         ("Octal", "".join("\\%o" % b for b in raw)),
         ("Binary", " ".join(format(b, "08b") for b in raw)),
         ("Decimal charcode", ",".join(str(b) for b in raw)),
-        ("Unicode escape", "".join("\\u%04x" % ord(c) for c in text)),
+        ("Unicode escape",
+         "".join(("\\u%04x" % cp) if cp <= 0xFFFF else ("\\U%08x" % cp) for cp in map(ord, text))),
         ("Gzip+Base64", base64.b64encode(gzip.compress(raw)).decode()),
         ("ROT13", codecs.encode(text, "rot_13")),
     ]

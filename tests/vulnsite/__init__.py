@@ -19,8 +19,11 @@ it reports, stop it:
         print(site.url("sqli"))        # http://127.0.0.1:8771
         print(site.url("recon"))       # http://127.0.0.1:8775
 
-Everything binds to 127.0.0.1 and serves fabricated data only; nothing is
-ever really executed (shell/PHP/SQL behaviour is emulated).
+Everything binds to 127.0.0.1 and serves fabricated data. The SQLi/XSS and
+file-inclusion endpoints run *genuine* vulnerable logic (real sqlite queries
+built by string concatenation, real loopback-only fetches for RFI) so the
+scanners exercise real behaviour; it stays contained by the in-memory database,
+the 127.0.0.1 binding and localhost-only RFI targets.
 """
 from __future__ import annotations
 

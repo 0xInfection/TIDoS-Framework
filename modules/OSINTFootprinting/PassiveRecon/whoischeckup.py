@@ -28,6 +28,8 @@ def _vcard(entity: dict) -> str:
     """Display name / org / email of an RDAP entity."""
     fields = {}
     for item in (entity.get("vcardArray") or [None, []])[1]:
+        if not (isinstance(item, (list, tuple)) and len(item) >= 4):
+            continue  # jCard entries are [name, params, type, value]; skip malformed ones
         if item[0] in ("fn", "org", "email") and item[3]:
             value = item[3]
             fields.setdefault(item[0], " ".join(value) if isinstance(value, list) else str(value))

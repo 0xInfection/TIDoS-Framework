@@ -24,7 +24,6 @@ SIGNATURES = [
     ("PHP", r"thrown in <b>"),
     ("PHP", r"open_basedir restriction in effect"),
     ("PHP", r"Warning: opendir\(Array\):"),
-    ("PHP", r"<b>warning</b>[/]\w/\w/\S*"),
     ("PHP (Laravel)", r"Whoops, looks like something went wrong|Illuminate\\(?:Database|Foundation|Routing)\\"),
     ("PHP (Laravel Ignition)", r"window\.ignite\(|Spatie\\\\(?:Ignition|LaravelIgnition)"),
     ("PHP (Symfony)", r"Symfony\\Component\\[A-Za-z\\]+Exception|<abbr title=\"Symfony\\"),

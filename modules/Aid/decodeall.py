@@ -55,9 +55,11 @@ def _html(text: str):
 
 def _unicode(text: str):
     s = text.strip()
-    if not re.search(r"\\u[0-9a-fA-F]{4}", s):
+    if not re.search(r"\\[uU][0-9a-fA-F]{4}", s):
         return None
-    out = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
+    # \uXXXX for BMP, \UXXXXXXXX for astral (emoji etc.), matching the encoder.
+    out = re.sub(r"\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})",
+                 lambda m: chr(int(m.group(1) or m.group(2), 16)), s)
     return out if out != s else None
 
 

@@ -990,7 +990,10 @@ def aid_tests(needle) -> tuple[int, int]:
         # reverse / bind shell generation
         ("aid/revshell-reverse-host-port",
          lambda: "10.0.0.1" in rev["python3"] and "4444" in rev["python3"]
-                 and "/bin/bash" in rev["bash /dev/tcp"]),
+                 # bash /dev/tcp is always bash (>& and /dev/tcp are bash-only),
+                 # not the SHELL default, and carries the host/port.
+                 and rev["bash /dev/tcp"].startswith("bash ")
+                 and "10.0.0.1" in rev["bash /dev/tcp"] and "4444" in rev["bash /dev/tcp"]),
         ("aid/revshell-reverse-langs",
          lambda: {"bash /dev/tcp", "nc -e", "python3", "php", "perl", "ruby", "socat",
                   "powershell"} <= set(rev)),

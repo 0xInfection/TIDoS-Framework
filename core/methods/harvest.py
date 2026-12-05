@@ -30,10 +30,16 @@ MAX_PAGES = 100
 def _fetch_one(url: str, headers: dict | None) -> dict[str, str]:
     kit.info(f"Fetching {url}")
     try:
-        body = kit.http(headers=headers).get(url).text
+        r = kit.http(headers=headers).get(url)
     except Exception as e:
         kit.bad(f"Cannot fetch {url}: {type(e).__name__}")
         return {}
+    # Don't feed a server error/not-found page to the extractors: its boilerplate
+    # would otherwise be reported as "disclosed" content that isn't really there.
+    if r.status_code >= 400:
+        kit.bad(f"Target returned HTTP {r.status_code}; nothing to scan.")
+        return {}
+    body = r.text
     if not body:
         kit.bad("Target did not return any content.")
         return {}

@@ -54,8 +54,9 @@ def inputin(target):
         if custport != "":
             inport = input(" [§] Enter port :> ")
             try:
-                port = int(inport)
-                assert port in range(1, 65535)
+                candidate = int(inport)
+                assert 1 <= candidate <= 65535
+                port = candidate          # only commit once validated
             except (ValueError, AssertionError):
                 print(R+" [!] Not a valid port value"+C)
         print(GR + ' [*] Checking server status...')
@@ -99,14 +100,12 @@ def inputip(target, net=False):
     v4 = target.split(".")
     v6 = target.split(":")
     try:
-        if len(v4) == 4 and (i.isdigit() for i in v4):
-            if (int(i) in range(0,256) for i in v4):
-                if not net:
-                    print(" [+] IPv4 detected!")
-        elif len(v6) == 8 and (len(i) in range(0,5) for i in v6):
-            if (int(i) for i in v6):
-                if not net:
-                    print(" [+] IPv6 detected!")
+        if len(v4) == 4 and all(i.isdigit() and int(i) in range(0, 256) for i in v4):
+            if not net:
+                print(" [+] IPv4 detected!")
+        elif len(v6) == 8 and all(0 < len(i) <= 4 and all(c in string.hexdigits for c in i) for i in v6):
+            if not net:
+                print(" [+] IPv6 detected!")
         else:
             print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Invalid IP: {}".format(target))
     except ValueError:

@@ -65,7 +65,7 @@ def piweb(web):
         kit.bad(f"check-host.net request failed: {e}")
         return []
 
-    lines = [_summary(node, where, results.get(node)) for node, where in job["nodes"].items()
+    lines = [_summary(node, where, results.get(node)) for node, where in (job.get("nodes") or {}).items()
              if results.get(node) is not None]
     if not lines:
         kit.bad("No node answered in time.")

@@ -27,8 +27,10 @@ from core.methods import webinj
 
 # database / JS errors that leak when a NoSQL string is broken
 ERRORS = [
+    # "errmsg" was dropped: it's a generic JSON field name many non-Mongo APIs
+    # emit on bad input, which would mislabel them as a *confirmed* NoSQLi hit.
     ("MongoDB", r"Mongo(?:Error|ServerError|NetworkError|ServerSelectionError)|BSONError|E11000|"
-                r"errmsg|\$where|unterminated string literal"),
+                r"\$where|unterminated string literal"),
     ("Mongoose", r"CastError|ValidatorError|ValidationError"),
     ("JavaScript", r"SyntaxError:|ReferenceError:|TypeError: .* is not a function|Unexpected token"),
 ]

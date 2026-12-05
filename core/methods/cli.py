@@ -114,16 +114,18 @@ def resolve(selector: str, registry: list[Mod]) -> list[Mod]:
     sel = selector.strip().strip("/").lower()
     if sel in ("all", "*", ""):
         return list(registry)
+    # Compare case-insensitively: a module filename may carry uppercase letters
+    # (e.g. googleSearch), but selectors are lowercased, so match on m.path.lower().
     if sel.endswith("/all"):
         prefix = sel[:-4]
-        return [m for m in registry if m.path == prefix or m.path.startswith(prefix + "/")]
-    exact = [m for m in registry if m.path == sel]
+        return [m for m in registry if m.path.lower() == prefix or m.path.lower().startswith(prefix + "/")]
+    exact = [m for m in registry if m.path.lower() == sel]
     if exact:
         return exact
-    prefix = [m for m in registry if m.path.startswith(sel + "/")]
+    prefix = [m for m in registry if m.path.lower().startswith(sel + "/")]
     if prefix:
         return prefix
-    return [m for m in registry if m.path.rsplit("/", 1)[-1] == sel]
+    return [m for m in registry if m.path.rsplit("/", 1)[-1].lower() == sel]
 
 
 # --------------------------------------------------------------------------
@@ -584,7 +586,15 @@ def main(argv: list[str]) -> int:
     if args.no_colours:
         variables.colour = False
 
-    if not args.quiet and not args.json:
+    # Suppress the banner whenever machine-readable output goes to stdout, so it
+    # does not pollute the document. --json covers --list/--results; --format
+    # json|md is the equivalent for --results (but -o writes a clean file, so the
+    # banner on stdout is fine there).
+    machine_stdout = (
+        args.json
+        or (args.results is not None and args.format in ("json", "md") and not args.output)
+    )
+    if not args.quiet and not machine_stdout:
         prnt.banner()
 
     if args.check:

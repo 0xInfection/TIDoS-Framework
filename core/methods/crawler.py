@@ -194,7 +194,10 @@ def _fetch(session, page: Page) -> tuple[Page, str]:
 def _fingerprint(page: str, body: str) -> str:
     """Body hash with the requested path removed (soft-404 pages echo it)."""
     path = urlsplit(page).path
-    tokens = {path, unquote(path), path.rsplit("/", 1)[-1]} - {""}
+    # Exclude the bare "/" token: for the site root it would strip *every* slash
+    # from the body, so the root page could never match the soft-404 fingerprint
+    # (which strips a "/uuid.html" token instead) and a soft-404 homepage leaks in.
+    tokens = {path, unquote(path), path.rsplit("/", 1)[-1]} - {"", "/"}
     for token in sorted(tokens, key=len, reverse=True):
         body = body.replace(token, "")
     return hashlib.md5(" ".join(body.split()).encode()).hexdigest()

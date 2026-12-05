@@ -60,9 +60,15 @@ catlist = """
 def attack(target):
     try:
         j = imp.import_module(vars.module)
-        j.attack(target)
     except ImportError:
         print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Invalid module: {}".format(vars.module))
+        return
+    try:
+        j.attack(target)
+    except ImportError as e:
+        # The module imported fine but one of its own (optional) deps is missing;
+        # report that instead of the misleading "Invalid module".
+        print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Module {} needs a missing dependency: {}".format(vars.module, e))
     except KeyboardInterrupt:
         print("^C")
     except SystemExit:

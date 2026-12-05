@@ -72,7 +72,7 @@ def hackedmail(web=None):
         lines = []
         for b in found:
             line = f"{b.get('breach')} ({b.get('xposed_date', '?')})"
-            kit.found(email, f"{line} -- {b.get('xposed_data', '').replace(';', ', ')}")
+            kit.found(email, f"{line} -- {(b.get('xposed_data') or '').replace(';', ', ')}")
             lines.append(f"{email} found in : {line}")
         record(lines)
     return results

@@ -40,6 +40,7 @@ def _recv_until(sock, prompts, timeout, limit=8192):
     byte strings) appears in the visible data. Returns the visible bytes."""
     sock.settimeout(timeout)
     visible = bytearray()
+    leftover = b""                      # a partial IAC sequence split across recv()
     while len(visible) < limit:
         try:
             chunk = sock.recv(1024)
@@ -47,12 +48,20 @@ def _recv_until(sock, prompts, timeout, limit=8192):
             break
         if not chunk:
             break
+        chunk = leftover + chunk
+        leftover = b""
         i = 0
         while i < len(chunk):
             byte = chunk[i]
-            if byte == IAC and i + 1 < len(chunk):
+            if byte == IAC:
+                if i + 1 >= len(chunk):          # command byte not in this chunk yet
+                    leftover = chunk[i:]
+                    break
                 cmd = chunk[i + 1]
-                if cmd in (DO, DONT, WILL, WONT) and i + 2 < len(chunk):
+                if cmd in (DO, DONT, WILL, WONT):
+                    if i + 2 >= len(chunk):      # option byte not in this chunk yet
+                        leftover = chunk[i:]
+                        break
                     opt = chunk[i + 2]
                     # Refuse everything: answer DO/WILL with WONT/DONT.
                     reply = WONT if cmd == DO else DONT if cmd == WILL else None
@@ -67,6 +76,9 @@ def _recv_until(sock, prompts, timeout, limit=8192):
                     j = i + 2
                     while j + 1 < len(chunk) and not (chunk[j] == IAC and chunk[j + 1] == SE):
                         j += 1
+                    if j + 1 >= len(chunk):     # IAC SE hasn't arrived yet
+                        leftover = chunk[i:]
+                        break
                     i = j + 2
                     continue
                 i += 2
@@ -98,8 +110,11 @@ def _try_login(ip, port, user, password, timeout):
             return False
         if any(p in reply for p in LOGIN_PROMPTS):
             return False            # re-prompted for login -> rejected
-        # Accept only on positive evidence of a session (a shell prompt).
-        return any(ch in reply for ch in (b"$", b"#", b">", b"welcome", b"last login"))
+        # Accept only on positive evidence of a session: a shell prompt as the
+        # last visible character (anchoring avoids a MOTD's stray '>'/'#'
+        # false-positiving a login), or an explicit shell banner.
+        stripped = reply.rstrip()
+        return stripped[-1:] in (b"$", b"#", b">") or b"welcome" in reply or b"last login" in reply
     except (ConnectionError, socket.timeout):
         raise
     except OSError as e:

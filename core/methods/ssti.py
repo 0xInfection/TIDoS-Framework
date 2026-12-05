@@ -42,9 +42,13 @@ def _pair() -> tuple[int, int]:
 
 
 def _evaluated(body: str, payload: str, product: str) -> bool:
-    """The engine computed the expression: the product is present and the
-    literal payload is not (so it was not just reflected verbatim)."""
-    return bool(body) and product in body and payload not in body
+    """The engine computed the expression: the product appears somewhere other
+    than inside a verbatim echo of the payload. We blank out any raw reflections
+    of the payload first (braces aren't HTML-escaped, so a page that BOTH
+    evaluates the expression AND reflects the literal -- very common -- would
+    otherwise be missed). A chance match is ruled out by the second-pair
+    confirmation in make_check, not by requiring the payload to be absent."""
+    return bool(body) and product in body.replace(payload, " ")
 
 
 def fingerprint(session, point, syntax: str, default: str) -> str:

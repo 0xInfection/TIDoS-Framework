@@ -17,8 +17,11 @@ so none of them are anchored to the start/end of the string.
 
 # user@example.com -- the TLD must be alphabetic and not a file extension,
 # so retina asset names like "logo@2x.png" are not reported as addresses.
+# The leading negative-lookbehind + possessive local part keep this linear on
+# large alphanumeric blobs (minified JS, base64) -- without them the unanchored
+# greedy prefix backtracks O(n^2) and hangs the module on big pages (ReDoS).
 EMAIL_HARVESTER_SIGNATURE = (
-    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]++@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
     r"\.(?!(?:png|jpe?g|gif|svg|webp|ico|css|js)\b)[A-Za-z]{2,24}\b"
 )
 

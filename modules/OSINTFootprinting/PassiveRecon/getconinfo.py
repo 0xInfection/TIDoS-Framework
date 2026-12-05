@@ -28,7 +28,10 @@ VCARD = {"fn": "Name", "org": "Organization", "email": "Email", "tel": "Phone", 
 def vcard(entity: dict) -> list[tuple[str, str]]:
     """Human-readable (label, value) pairs from an entity's jCard."""
     out = []
-    for prop, params, _, value in (entity.get("vcardArray") or [None, []])[1]:
+    for item in (entity.get("vcardArray") or [None, []])[1]:
+        if not (isinstance(item, (list, tuple)) and len(item) >= 4):
+            continue  # jCard entries are [name, params, type, value]; skip malformed ones
+        prop, params, _, value = item[0], item[1], item[2], item[3]
         if prop not in VCARD:
             continue
         if prop == "adr":
@@ -86,8 +89,9 @@ def getconinfo(web):
     found = contacts(doc)
     # thin registries (.com/.net) keep the real contacts at the registrar
     for link in doc.get("links") or []:
-        if link.get("rel") == "related" and "rdap" in link.get("type", "rdap"):
-            extra = fetch(session, link["href"])
+        href = link.get("href")
+        if href and link.get("rel") == "related" and "rdap" in link.get("type", "rdap"):
+            extra = fetch(session, href)
             if extra:
                 found += [c for c in contacts(extra) if c not in found]
 

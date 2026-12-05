@@ -79,7 +79,10 @@ def listed(feed: Feed, body: str, host: str, ip: str) -> bool:
             except ValueError:
                 continue
         return False
-    wanted = {host.lower(), ip}
+    # Drop empty members: when the target didn't resolve (ip == "") an empty
+    # string must not be in the set, or a feed line with no hostname (e.g.
+    # "http:///path") would match it and falsely flag the target as listed.
+    wanted = {t for t in (host.lower(), ip) if t}
     for line in body.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):

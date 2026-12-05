@@ -45,6 +45,7 @@ from typing import Iterable
 from urllib.parse import urlsplit
 
 import urllib3
+from requests.adapters import HTTPAdapter
 
 from core.Core.colors import C, G, GR, O, R, color
 from core.database.database_module import save_data, fetch_results
@@ -254,6 +255,13 @@ def http(timeout: float = DEFAULT_TIMEOUT, headers: dict | None = None):
     s.headers["User-Agent"] = USER_AGENT
     if headers:
         s.headers.update(headers)
+    # Size the connection pool for the threaded scanners (dirbrute/harvest fan a
+    # single shared session out to as many as 32 workers); urllib3's default
+    # pool_maxsize of 10 would otherwise discard and rebuild connections under
+    # that concurrency, which can garble a response into a false negative.
+    adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
+    s.mount("http://", adapter)
+    s.mount("https://", adapter)
     # keyword passed at call time still wins over this default
     s.request = functools.partial(s.request, timeout=timeout)
     return s

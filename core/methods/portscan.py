@@ -200,6 +200,7 @@ def run(web, properties: dict, section: tuple, lvl2: str) -> list:
     else:
         kit.bad("No open ports found!")
         record("No open ports found.")
-    kit.info(f"{len(ports) - len(open_ports)} closed ports not shown")
+    if len(ports) > len(open_ports):
+        kit.info(f"{len(ports) - len(open_ports)} closed ports not shown")
     kit.good(f"Host {host} scanned in {elapsed:.2f} seconds")
     return open_ports

@@ -12,7 +12,10 @@
 
 from __future__ import annotations
 
-import builtwith
+try:
+    import builtwith
+except ImportError:  # optional; fingerprint() degrades to WhatCMS + favicon only
+    builtwith = None
 import requests
 
 from core.methods import modkit as kit
@@ -60,6 +63,9 @@ def whatcms(web) -> str | None:
 def fingerprint(web) -> list[str] | None:
     """CMS names builtwith finds in the target's headers and HTML (None on failure)."""
     kit.info("Active fingerprinting of the target page...")
+    if builtwith is None:
+        kit.warn("builtwith not installed; skipping local fingerprinting (pip install builtwith).")
+        return []
     url = kit.url(web)
     try:
         r = kit.http().get(url)
