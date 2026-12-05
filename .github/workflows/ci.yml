@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [master, "rewrite/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Byte-compile every module
+        run: python -m compileall -q core modules tidos.py tests
+
+      - name: Run the test suite (pytest)
+        run: pytest -v tests/
+
+  docker:
+    name: docker build smoke-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t tidos:ci .
+
+      - name: Smoke-test the image (non-interactive commands must run cleanly)
+        run: |
+          docker run --rm tidos:ci tidos --check
+          docker run --rm tidos:ci tidos --list

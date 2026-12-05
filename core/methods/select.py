@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+#
+#-:-:-:-:-:-:-:-:-:-:-:-:#
+#    TIDoS Framework     #
+#-:-:-:-:-:-:-:-:-:-:-:-:#
+
+# This module requires TIDoS Framework
+# https://github.com/0xInfection/TIDoS-Framework
+
 """
 _____, ___
    '+ .;.    
@@ -52,9 +60,15 @@ catlist = """
 def attack(target):
     try:
         j = imp.import_module(vars.module)
-        j.attack(target)
     except ImportError:
         print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Invalid module: {}".format(vars.module))
+        return
+    try:
+        j.attack(target)
+    except ImportError as e:
+        # The module imported fine but one of its own (optional) deps is missing;
+        # report that instead of the misleading "Invalid module".
+        print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Module {} needs a missing dependency: {}".format(vars.module, e))
     except KeyboardInterrupt:
         print("^C")
     except SystemExit:
@@ -79,7 +93,9 @@ def set(mod, param, value):
     try:
         try:
             j = imp.import_module(vars.module)
-            j.properties[param][1] = value
+            # replace, don't mutate: option entries shared between modules
+            # (inject.OPTIONS, kit.AUTH_OPTIONS) must not leak a value set in one
+            j.properties[param] = [j.properties[param][0], value]
             #print("{} > {}".format(param, value))
             print(O+param+C+color.TR3+C+G+value+C+color.TR2+C)
         except ImportError:
