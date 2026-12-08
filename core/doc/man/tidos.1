@@ -1,29 +1,29 @@
-.TH VAILE 1 2020-03-23 ""
+.TH TIDOS 1 2020-03-23 ""
 
 .SH NAME
 .P
-\fBVaile\fR — Metasploit\-like pentest framework derived from TIDoS
+\fBTIDoS\fR — the offensive web application penetration testing framework
 
 .SH SYNOPSIS
 .P
-\fBVaile\fR [\fIOPTION\fR]...
+\fBTIDoS\fR [\fIOPTION\fR]...
 
 .SH DESCRIPTION
 .P
-\fBVaile\fR is a versatile collection of tools for \fIwebapp\fR security testing. It was designed in order to help penetration testers during all phases of an operation, especially reconnaissance, scanning and vulnerability analysis.
+\fBTIDoS\fR is a versatile collection of tools for \fIwebapp\fR security testing. It was designed in order to help penetration testers during all phases of an operation, especially reconnaissance, scanning and vulnerability analysis.
 
 .P
 It features 3 easy\-to\-use interfaces: an interactive shell, an inline CLI and a graphical user interface powered by Qt. Its modules are easily comprehensible and fully verbose, and are using \fImultiprocessing\fR to make attacking more efficient. If requested, TIDoS will also pipe attacks through \fITor\fR, rendering your attacks more anonymous and difficult to track.
 
 .P
-The \fBVaile\fR framework is module\-based, so users can easily create their own modules, or edit the built\-in ones, respecting the general structure of the already existent modules.
+The \fBTIDoS\fR framework is module\-based, so users can easily create their own modules, or edit the built\-in ones, respecting the general structure of the already existent modules.
 
 .P
 Its structure allows it to evolve and be easily adapted to new features and modules. Currently, it has 108 modules ready to be used.
 
 .SH OPTIONS
 .P
-Running \fBVaile\fR without any argument runs an interactive, metasploit\-like shell, with all settings set to default.
+Running \fBTIDoS\fR without any argument runs an interactive, metasploit\-like shell, with all settings set to default.
 
 .TP
 You can also specify a target URL, combined with a module, to execute this module on given target in a quicker and easier way.
@@ -42,15 +42,15 @@ When attacking per CLI, you can also make use of the \fBtor\fR command to pipe a
 \fB$ TIDoS \-v http://example.com \-l pathtrav \-\-tor\fR
 
 .TP
-Finally, \fBVaile\fR can be run as a graphical user interface, using and wrapping around the core framework.
+Finally, \fBTIDoS\fR can be run as a graphical user interface, using and wrapping around the core framework.
 \fB$ TIDoS \-\-app\fR
 
 .TP
-For inline help and more options, use \fBVaile \-\-help\fR
+For inline help and more options, use \fBTIDoS \-\-help\fR
 
 .SH INTERFACE
 .P
-The main interface of \fBVaile\fR framework is its interactive, metasploit\-like console.
+The main interface of \fBTIDoS\fR framework is its interactive, metasploit\-like console.
 
 .P
 \fBTO GET HELP\fR on a TIDoS command, you can use "\fBhelp <command>\fR" or "\fB? <command>\fR". To list all available commands, use "\fBhelp\fR" resp. "\fB?\fR" without argument. This will also give a short summary on the commands, as listed below.
@@ -128,11 +128,11 @@ List all targets
 .SH ISSUES
 .TP
 To submit any issue, bug or proposal, please send it in TIDoS's issues section:
-https://github.com/VainlyStrain/TIDoS/issues
+https://github.com/0xInfection/TIDoS-Framework/issues
 
 .SH CONTRIBUTE
 .TP
-If you want to contribute to \fBVaile\fR, submit a module, patch, or anything else, take a look at the \fBCONTRIBUTING\fR file, in the core/doc directory
+If you want to contribute to \fBTIDoS\fR, submit a module, patch, or anything else, take a look at the \fBCONTRIBUTING\fR file, in the core/doc directory
 
 .SH LICENCE
 .P

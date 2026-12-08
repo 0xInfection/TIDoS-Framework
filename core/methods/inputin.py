@@ -43,7 +43,6 @@ def inputin(target):
         else:
             po = ''
             port = 1337
-        #if str(web).endswith('/'):
         wspl = web.split("://")
         if "/" in wspl[1]:
             wspl[1] = wspl[1].split("/")[0]
@@ -80,7 +79,6 @@ def inputin(target):
                 webfin = wl[0] + "://" + user + ":" + passwd + "@" + wl[1]
             if port not in [80, 443]:
                 webfin = webfin + ":" + str(port)
-            #vars.targets.append(webfin)
             newTarget = Target(po, ip)
             newTarget.port = port
             newTarget.urluser = user
@@ -145,6 +143,5 @@ def inputnet(target):
             for targetip in targets:
                 if targetip != attackerip:
                     inputip(targetip, net=True)
-                    #print("'{}','{}'".format(targetip, attackerip))
         except Exception as e:
             print(e)

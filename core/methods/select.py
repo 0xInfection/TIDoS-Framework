@@ -22,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[]
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 import importlib as imp
@@ -96,7 +96,6 @@ def set(mod, param, value):
             # replace, don't mutate: option entries shared between modules
             # (inject.OPTIONS, kit.AUTH_OPTIONS) must not leak a value set in one
             j.properties[param] = [j.properties[param][0], value]
-            #print("{} > {}".format(param, value))
             print(O+param+C+color.TR3+C+G+value+C+color.TR2+C)
         except ImportError:
             print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Incorrect module: 'properties' dictionary missing.")
@@ -113,7 +112,6 @@ def display(i, names: list, descriptions: list, values: list):
     t = table.Texttable()
     headings = ["Name", "Desc.", "Val"]
     t.header(headings)
-    #t.set_chars(["-"," ","+","~"])
     t.set_deco(table.Texttable.BORDER)
     for row in zip(names, descriptions, values):
         t.add_row(row)
@@ -234,7 +232,6 @@ def list(arg,display,single=True):
                     "__init__" not in module2 and "colors" not in module2 and "wafimpo" not in module2 and "DNSDumpsterAPI" not in module2 and "Form" not in module2 and "uri" not in module2 and "Crawler" not in module2 and "subdom0x00" not in module2 and "errorsql" not in module2 and "blindsql" not in module2 and "files.subdom" not in module2 and "fileo.subdom" not in module2 and "signatures" not in module2):
                 j = imp.import_module(module2)
                 i = j.searchinfo
-                #names.append(module2.split(".")[-1])
                 names.append(module2)
                 descs.append(i)
                 if "ActiveRecon" in module2:
@@ -386,7 +383,6 @@ def search(inp):
         module2 = module2.replace("/", ".")
         module2 = module2.replace("\\", ".")
         module2 = "modules." + module2
-        # print(module2)
         try:
             if (
                     "__init__" not in module2 and "colors" not in module2 and "wafimpo" not in module2 and "DNSDumpsterAPI" not in module2 and "Form" not in module2 and "uri" not in module2 and "Crawler" not in module2 and "subdom0x00" not in module2 and "errorsql" not in module2 and "blindsql" not in module2 and "files.subdom" not in module2 and "fileo.subdom" not in module2 and "signatures" not in module2):
@@ -509,7 +505,6 @@ def bareimport(inp):
     for i in vars.dlist:
         try:
             mod = imp.import_module(i+inp)
-            #print(i+inp)
             success = True
             break
         except ImportError:

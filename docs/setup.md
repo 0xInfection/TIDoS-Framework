@@ -320,7 +320,7 @@ you've `set`, and `sessions load NAME.val` restores them. The format:
 > - `htmli`, `crlf` and `openredirect` dropped `DICT`, because their payloads
 >   are built around random markers.
 > - `rfi`'s `DICT` is now an optional list of known vulnerable-application paths.
-> - `pathtrav` is now a native scanner (no external Vailyn): it tests traversal
+> - `pathtrav` is now a native scanner (no external dependency): it tests traversal
 >   both through parameters (`PARAM`) and in the URL path (`DIRECTORY`, `DEPTH`,
 >   `MAXDIRS`). Use `lfi` for absolute-path reads and php:// wrappers.
 

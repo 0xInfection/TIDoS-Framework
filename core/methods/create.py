@@ -22,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[]
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 import argparse

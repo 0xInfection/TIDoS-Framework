@@ -22,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[]
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 import core.variables as varis
@@ -33,7 +33,7 @@ def fetchinit(a):
     try:
         localver = varis.e_version.split("#")[0]
         s = session()
-        onver = s.get("https://raw.githubusercontent.com/VainlyStrain/TIDoS-Framework/dev/core/doc/version", timeout=5).text.strip()
+        onver = s.get("https://raw.githubusercontent.com/0xInfection/TIDoS-Framework/dev/core/doc/version", timeout=5).text.strip()
         localmain = localver.split("-")[0]
         localrev = localver.split("-")[1]
         locallist = localmain.split(".")

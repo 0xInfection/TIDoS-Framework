@@ -22,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[%
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 import importlib as imp
@@ -70,7 +70,6 @@ class TIDcon(Cmd):
     def do_help(self, arg):
         """List available commands with "help" or detailed help with "help cmd"."""
         if arg:
-            # XXX check arg syntax
             try:
                 func = getattr(self, 'help_' + arg)
             except AttributeError:
@@ -158,7 +157,6 @@ class TIDcon(Cmd):
                 try:
                     if ".val" in session or "--val" in session:
                         session = session.replace("--val","").strip()
-                        #print(session)
                         self.sessionhelper(session)
                         print(G+" [+] Restored VAL session: {}".format(session)+C+color.TR2+C)
                         if om != "":
@@ -494,8 +492,6 @@ class TIDcon(Cmd):
 
     def do_intro(self, inp):
         prnt.banner()
-        #prnt.bannerbelownew()
-        #print()
 
     def help_intro(self):
         print("""

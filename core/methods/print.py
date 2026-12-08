@@ -22,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[]
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 import os, re
@@ -36,7 +36,6 @@ from random import uniform as rflt
 import threading
 
 from core import variables as vars
-#from core.methods.select import modulecount
 from core.methods.fetch import fetchinit
 from core.Core.colors import *
 
@@ -104,20 +103,16 @@ ____, __{}
     """.format(color.END, R, color.END, RB, color.END, R, C, cursive, swappy, color.END)
     
     action = 0
-    #while action < 2:
     while thread.is_alive():
         for i, char in enumerate(loading):
             if i == 0:
                 swappy = "%s%s%s%s" % (red_bold, char.swapcase(), reset, loading[1:])
-                #print("%s%s%s%s" % (red_bold, char.swapcase(), reset, loading[1:]))
             elif i == 1:
                 old_loading = loading[0].swapcase()
                 swappy = "%s%s%s%s%s" % (old_loading, red_bold, char.swapcase(), reset, loading[2:])
-                #print("%s%s%s%s%s" % (old_loading, red_bold, char.swapcase(), reset, loading[2:]))
             elif i == i:
                 old_loading = loading[-0:i]
                 swappy = "%s%s%s%s%s" % (old_loading, red_bold, char.swapcase(), reset, loading[i + 1:])
-                #print("%s%s%s%s%s" % (old_loading, red_bold, char.swapcase(), reset, loading[i + 1:]))
             display = """
 
 
@@ -343,7 +338,7 @@ def f00l():
     """
     print(troll)
     time.sleep(0.3)
-    print("Happy April Fools Day! And thank you for using TIDoS. ~Vainly")
+    print("Happy April Fools Day! And thank you for using TIDoS.")
 
 def banner():
     clear()
@@ -468,7 +463,6 @@ def progressbar (iteration, total, prefix = '', suffix = '', decimals = 1, lengt
     percent = ("{0:." + str(decimals) + "f}").format(100 * (iteration / float(total)))
     filledLength = int(length * iteration // total)
     bar = fill * filledLength + "{}༛{}".format(RD, color.END) * (length - filledLength)
-    #print('\r%s [%s] %s%% %s' % (prefix, bar, percent, suffix), end = printEnd)
     print('\r%s ---->%s>---- %s%% %s' % (prefix, bar, C+percent+color.END, suffix), end = printEnd)
     # Print New Line on Complete
     if iteration == total: 
@@ -493,51 +487,6 @@ def summary(module, msg):
      '   
     """.format(color.END, R, color.END, RB, title(module), color.END, R, C, color.CURSIVE, msg, color.END)
     print(display)
-
-def loadstyle2():
-    for i in range(0, 31):
-        rnd = rflt(0.08, 0.15)
-        time.sleep(rnd) #0.055
-        #base = "TIDoS {}".format(vars.r_version)
-        base = "vailyn"
-        if i%4 == 0:
-            splitted = re.findall(".", base)
-            for j in range(0, len(splitted)):
-                #if j%4 == 0:
-                if j == i%len(splitted):
-                    splitted[j] = splitted[j].swapcase()
-            disp = "".join(c for c in splitted)
-            #progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix=" {} \\".format(disp))
-            progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix="\\", prefix=disp+" ୰")
-        elif i%4 == 1:
-            splitted = re.findall(".", base)
-            for j in range(0, len(splitted)):
-                #if j%4 == 1:
-                if j == i%len(splitted):
-                    splitted[j] = splitted[j].swapcase()
-            disp = "".join(c for c in splitted)
-            #progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix=" {} |".format(disp))
-            progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix="|", prefix=disp+" ୰")
-        elif i%4 == 2:
-            splitted = re.findall(".", base)
-            for j in range(0, len(splitted)):
-                #if j%4 == 2:
-                if j == i%len(splitted):
-                    splitted[j] = splitted[j].swapcase()
-            disp = "".join(c for c in splitted)
-            #progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix=" {} /".format(disp))
-            progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix="/", prefix=disp+" ୰")
-        else:
-            splitted = re.findall(".", base)
-            for j in range(0, len(splitted)):
-                #if j%4 == 3:
-                if j == i%len(splitted):
-                    splitted[j] = splitted[j].swapcase()
-            disp = "".join(c for c in splitted)
-            #progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix=" {} -".format(disp))
-            progressbar(i, 30, fill="{}༛{}".format(color.END, color.END), length=20, suffix="-", prefix=disp+" ୰")
-    time.sleep(0.75)
-    clear()
 
 def upinfo():
     if vars.upd:
