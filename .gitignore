@@ -12,6 +12,9 @@ tmp/logs/*-logs/
 # downloaded tools (Katana, fetched on first crawl)
 tools/bin/
 
+# Katana writes its runtime config here when invoked from the project root
+katana/
+
 # python build / editable-install artifacts
 *.egg-info/
 build/

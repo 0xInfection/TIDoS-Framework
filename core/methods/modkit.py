@@ -513,6 +513,12 @@ def run_tool(args: list[str], timeout: float = 120, cwd: str | None = None):
     except subprocess.TimeoutExpired:
         bad(f"'{os.path.basename(args[0])}' timed out after {timeout:.0f}s.")
         return None
+    except OSError as e:
+        # fork/exec or resource failures (e.g. EAGAIN under load, permission
+        # denied) -- degrade gracefully instead of raising into the caller so
+        # a transient tool hiccup never aborts a module or a run-all phase.
+        bad(f"'{os.path.basename(args[0])}' could not run: {type(e).__name__}: {e}")
+        return None
 
 
 def command(args: list[str], timeout: float = 120) -> str | None:

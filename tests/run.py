@@ -1176,6 +1176,22 @@ def runall_tests(needle) -> tuple[int, int]:
         with kit.auto_run():
             return kit.auto_skip("revshell", {"LHOST": ["listener", "10.0.0.1"]}, "LHOST") is False
 
+    def run_tool_survives_oserror():
+        # a transient fork/exec failure (OSError) must degrade to None, never
+        # raise into the module -- otherwise one tool hiccup aborts a run-all
+        # phase (observed live: piwebenum/osdetect/traceroute under load).
+        import subprocess
+        orig = subprocess.run
+        subprocess.run = lambda *a, **k: (_ for _ in ()).throw(
+            OSError("Resource temporarily unavailable"))
+        try:
+            # shutil.which must find the tool first; 'sh' is always present
+            return kit.run_tool(["sh", "-c", "true"], timeout=5) is None
+        except BaseException:
+            return False
+        finally:
+            subprocess.run = orig
+
     checks = [
         ("runall/auto-scope-toggles", auto_scope_toggles),
         ("runall/auto-reentrant", reentrant),
@@ -1186,6 +1202,7 @@ def runall_tests(needle) -> tuple[int, int]:
         ("runall/auto-skip-no-keys-always", auto_skip_no_keys_always),
         ("runall/auto-skip-missing-key-skips", auto_skip_missing_key_skips),
         ("runall/auto-skip-configured-runs", auto_skip_configured_runs),
+        ("runall/run-tool-survives-oserror", run_tool_survives_oserror),
     ]
     return _run_checks(checks, needle)
 
