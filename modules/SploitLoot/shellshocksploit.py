@@ -73,6 +73,10 @@ def shellshock(web):
         return False
     kit.found("Shellshock confirmed", f"{url} via the {hit} header")
 
+    # Detection above is safe to run unattended; the actual reverse-shell
+    # delivery below must not auto-fire during run-all unless configured.
+    if kit.auto_skip("Shellshock reverse-shell delivery", properties, "SHELL-IP", "SHELL-PORT"):
+        return True
     ip = kit.option(properties, "SHELL-IP", "Reverse-shell IP", "")
     port = kit.option(properties, "SHELL-PORT", "Reverse-shell port", "")
     if not (ip and port):

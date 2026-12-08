@@ -140,8 +140,67 @@ def is_root() -> bool:
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
+_AUTO_DEPTH = 0
+
+
+def auto_run():
+    """Context manager: suppress every interactive prompt within its scope.
+
+    Used by the `*-all` / Auto-Awesome runners so a whole category runs
+    unattended -- each option() call falls straight through to its default
+    instead of stopping to ask, even on a console TTY. Re-entrant.
+    """
+    import contextlib
+
+    @contextlib.contextmanager
+    def _scope():
+        global _AUTO_DEPTH
+        _AUTO_DEPTH += 1
+        try:
+            yield
+        finally:
+            _AUTO_DEPTH -= 1
+
+    return _scope()
+
+
+def auto_mode() -> bool:
+    """True while an auto_run() scope is active (run-all / Auto-Awesome)."""
+    return _AUTO_DEPTH > 0
+
+
+def auto_skip(what: str, properties: dict | None = None, *keys: str) -> bool:
+    """Guard exploitation steps against unattended run-all / Auto-Awesome.
+
+    Returns True (and prints a notice) when a step should be skipped because
+    we are running unattended and it has not been explicitly configured:
+
+      * no `keys`  -- always skip in auto mode (manual-only tooling, e.g. a
+                      webshell generator that drops a file on disk).
+      * with `keys`-- skip only while one of those `set` options is still
+                      blank (e.g. LHOST for a reverse shell); once every key
+                      is configured the step is allowed to run.
+
+    Interactive runs are never skipped (the operator asked for it on purpose).
+    """
+    if not auto_mode():
+        return False
+    missing = [k for k in keys if not setting(properties or {}, k)]
+    if keys and not missing:
+        return False  # fully configured -> let it run even under run-all
+    detail = f" -- set {', '.join(missing)} to run it" if missing else ""
+    warn(f"Auto-Awesome: skipping {what}{detail}.")
+    return True
+
+
 def interactive() -> bool:
-    """True when we may prompt the user (console session on a TTY)."""
+    """True when we may prompt the user (console session on a TTY).
+
+    Always False inside an auto_run() scope so the `*-all` runners never
+    block on input and use each option's default instead.
+    """
+    if _AUTO_DEPTH > 0:
+        return False
     try:
         return sys.stdin.isatty()
     except (AttributeError, ValueError):

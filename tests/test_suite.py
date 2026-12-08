@@ -86,3 +86,7 @@ def test_aid():
 
 def test_scanner_engines():
     _ok(run.scanner_tests(""))
+
+
+def test_runall_auto_mode():
+    _ok(run.runall_tests(""))

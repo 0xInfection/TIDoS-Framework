@@ -80,6 +80,10 @@ def banner():
 
 def shellcraft(web):
     banner()
+    # A webshell generator drops attack tooling on disk; skip it during
+    # unattended run-all / Auto-Awesome -- it's a deliberate manual step.
+    if kit.auto_skip("webshell generation", properties):
+        return
     lang = kit.option(properties, "LANG", "Webshell language (php/jsp/asp)", "php").lower()
     if lang not in TEMPLATES:
         kit.bad(f"Unknown language '{lang}'. Choose one of: {', '.join(TEMPLATES)}.")

@@ -1096,6 +1096,100 @@ def scanner_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def runall_tests(needle) -> tuple[int, int]:
+    """Auto-Awesome / run-all: the `*-all` runners must execute every module
+    unattended -- options fall through to their defaults with no prompting."""
+    import builtins
+    from core.methods import modkit as kit
+    from core.methods import runall, select
+
+    props = {"OPT": ["an option", ""]}
+
+    def auto_scope_toggles():
+        if kit.auto_mode():
+            return False
+        with kit.auto_run():
+            if not kit.auto_mode() or kit.interactive():
+                return False
+        return not kit.auto_mode()  # restored on exit
+
+    def reentrant():
+        with kit.auto_run():
+            with kit.auto_run():
+                inner = kit.auto_mode()
+            mid = kit.auto_mode()
+        return inner and mid and not kit.auto_mode()
+
+    def option_takes_default_no_prompt():
+        # inside auto_run, option() must return the default and never prompt
+        real_input = builtins.input
+        builtins.input = lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError("prompted during auto_run"))
+        try:
+            with kit.auto_run():
+                return kit.option(props, "OPT", "ignored", "theDefault") == "theDefault"
+        finally:
+            builtins.input = real_input
+
+    def set_value_still_wins():
+        # a `set` value overrides the default even in auto mode
+        p = {"OPT": ["an option", "configured"]}
+        with kit.auto_run():
+            return kit.option(p, "OPT", "ignored", "theDefault") == "configured"
+
+    def run_category_runs_in_auto():
+        # run_category must drive each module inside an auto_run scope
+        seen = {}
+
+        class _Fake:
+            def attack(self, target):
+                seen["auto"] = kit.auto_mode()
+                seen["target"] = target
+
+        orig_list = select.list
+        orig_import = runall.importlib.import_module
+        select.list = lambda cat, flag: ["fake.module"]
+        runall.importlib.import_module = lambda name: _Fake()
+        try:
+            runall.run_category("osint-active", "example.test")
+        finally:
+            select.list = orig_list
+            runall.importlib.import_module = orig_import
+        return seen.get("auto") is True and seen.get("target") == "example.test"
+
+    def auto_skip_interactive_never():
+        # outside auto mode, exploitation steps always run
+        return kit.auto_skip("x", {}) is False and \
+            kit.auto_skip("x", {"LHOST": ["", ""]}, "LHOST") is False
+
+    def auto_skip_no_keys_always():
+        # no keys -> always skip under auto mode (manual-only tooling)
+        with kit.auto_run():
+            return kit.auto_skip("webshell", {}) is True
+
+    def auto_skip_missing_key_skips():
+        with kit.auto_run():
+            return kit.auto_skip("revshell", {"LHOST": ["listener", ""]}, "LHOST") is True
+
+    def auto_skip_configured_runs():
+        # once the required key is set, the step runs even under run-all
+        with kit.auto_run():
+            return kit.auto_skip("revshell", {"LHOST": ["listener", "10.0.0.1"]}, "LHOST") is False
+
+    checks = [
+        ("runall/auto-scope-toggles", auto_scope_toggles),
+        ("runall/auto-reentrant", reentrant),
+        ("runall/option-takes-default-no-prompt", option_takes_default_no_prompt),
+        ("runall/set-value-still-wins", set_value_still_wins),
+        ("runall/run-category-runs-in-auto", run_category_runs_in_auto),
+        ("runall/auto-skip-interactive-never", auto_skip_interactive_never),
+        ("runall/auto-skip-no-keys-always", auto_skip_no_keys_always),
+        ("runall/auto-skip-missing-key-skips", auto_skip_missing_key_skips),
+        ("runall/auto-skip-configured-runs", auto_skip_configured_runs),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -1144,6 +1238,9 @@ def main():
         print(f"\n{DIM}== Scanner engine tests (diff window, throttle, timing lock, breakers) =={RST}")
         pse, fse = scanner_tests(args.needle)
 
+        print(f"\n{DIM}== Run-all / Auto-Awesome tests (unattended defaults, no prompts) =={RST}")
+        pra, fra = runall_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -1151,7 +1248,7 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + fse + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + fse + fra + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
@@ -1163,7 +1260,8 @@ def main():
           f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}  |  "
           f"infodisc: {pid} ok, {RED if fid else DIM}{fid} bad{RST}  |  "
           f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}  |  "
-          f"engine: {pse} ok, {RED if fse else DIM}{fse} bad{RST}"
+          f"engine: {pse} ok, {RED if fse else DIM}{fse} bad{RST}  |  "
+          f"runall: {pra} ok, {RED if fra else DIM}{fra} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0

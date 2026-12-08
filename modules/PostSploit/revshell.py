@@ -182,6 +182,10 @@ def banner():
 
 def revshell(web):
     banner()
+    # Don't auto-fire during run-all / Auto-Awesome unless the operator has
+    # configured a listener (LHOST); reverse is the default shell type.
+    if kit.auto_skip("reverse/bind shell payload generation", properties, "LHOST"):
+        return
     kind = (kit.option(properties, "TYPE", "Shell type (reverse/bind)", "reverse") or "reverse").lower()
     if kind not in ("reverse", "bind"):
         kit.bad(f"Unknown TYPE '{kind}'. Choose 'reverse' or 'bind'.")
