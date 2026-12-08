@@ -30,8 +30,14 @@ COOKIE_OPTION = kit.AUTH_OPTIONS  # COOKIE + HEADERS
 
 
 def session(properties: dict, timeout: float = 15):
-    """HTTP session (Tor-aware, see kit.http) carrying the COOKIE / HEADERS options."""
-    return kit.http(timeout=timeout, headers=kit.request_headers(properties))
+    """HTTP session (Tor-aware, see kit.http) carrying the COOKIE / HEADERS
+    options, throttled per the THROTTLE option when one is set."""
+    s = kit.http(timeout=timeout, headers=kit.request_headers(properties))
+    try:
+        delay = float(kit.setting(properties, "THROTTLE", "0"))
+    except ValueError:
+        delay = 0.0
+    return inject.throttle_session(s, delay)
 
 
 # --------------------------------------------------------------------------

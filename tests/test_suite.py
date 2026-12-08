@@ -82,3 +82,7 @@ def test_infodisclose():
 
 def test_aid():
     _ok(run.aid_tests(""))
+
+
+def test_scanner_engines():
+    _ok(run.scanner_tests(""))

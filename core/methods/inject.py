@@ -34,6 +34,8 @@ from __future__ import annotations
 import difflib
 import random
 import string
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
@@ -52,6 +54,8 @@ OPTIONS = {
     "PARAM": ["Endpoint to test, e.g. /page.php?id=1 or 'POST /login user=a&pass=b' (empty: crawl)", ""],
     "DEPTH": [f"Crawl depth used when PARAM is empty (default {DEFAULT_DEPTH})", ""],
     "MAXPOINTS": [f"Maximum injection points tested (default {DEFAULT_MAXPOINTS})", ""],
+    "THROTTLE": ["Minimum seconds between requests to the target (0 = unthrottled, default 0; "
+                 "`set THROTTLE 0.5` to be gentle on the target / avoid WAF bans)", ""],
 }
 
 
@@ -213,8 +217,12 @@ def text(resp) -> str:
         return ""
 
 
-def ratio(a: str, b: str, cap: int = 20000) -> float:
-    """Similarity 0..1 of two bodies (for boolean/blind comparisons)."""
+def ratio(a: str, b: str, cap: int = 50000) -> float:
+    """Similarity 0..1 of two bodies (for boolean/blind comparisons).
+
+    The cap bounds difflib's cost on large pages; at 50k it covers the great
+    majority of responses so a boolean true/false difference late in the body
+    is still seen (20k used to hide differences past the first ~20 KB)."""
     if a == b:
         return 1.0
     return difflib.SequenceMatcher(None, a[:cap], b[:cap], autojunk=False).ratio()
@@ -227,6 +235,34 @@ def payloads(properties: dict, default: str, key: str = "DICT", label: str = "pa
     if not items:
         kit.bad(f"No {label}s loaded from {path}.")
     return items
+
+
+def throttle_session(session, min_interval: float):
+    """Space this session's requests at least `min_interval` seconds apart,
+    globally across the scanner's threads (THROTTLE option). Returns the same
+    session unchanged when `min_interval <= 0`.
+
+    Politeness / WAF-evasion knob that also steadies time-based detection by
+    stopping request bursts. Each call claims the next time slot under a short
+    lock and then waits outside it, so throughput is capped without serialising
+    the request bodies themselves."""
+    if not min_interval or min_interval <= 0:
+        return session
+    lock = threading.Lock()
+    state = {"next": 0.0}
+    original = session.request
+
+    def gated(*args, **kwargs):
+        with lock:
+            slot = max(time.monotonic(), state["next"])
+            state["next"] = slot + min_interval
+        wait = slot - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        return original(*args, **kwargs)
+
+    session.request = gated
+    return session
 
 
 # --------------------------------------------------------------------------

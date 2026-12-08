@@ -37,12 +37,18 @@ import html
 import random
 import re
 import string
+import threading
 import time
 from urllib.parse import quote, quote_plus
 
 from core.methods import inject
 
 TECHNIQUES = ("error", "boolean", "time")
+
+# Timing probes are serialized across scanner threads: without this, concurrent
+# SLEEP payloads inflate each other's measured latency and skew time-based
+# detection (false positives on a loaded server, unstable baselines).
+_TIMING_LOCK = threading.Lock()
 
 # --------------------------------------------------------------------------
 # error-based
@@ -92,8 +98,12 @@ ERROR_SIGNATURES = [
 ]
 _COMPILED = [(dbms, re.compile(rx, re.I)) for dbms, rx in ERROR_SIGNATURES]
 
-# quote-breaking suffix -> balanced control that is valid SQL in the same context
-BREAKERS = [("'", "''"), ('"', '""'), ("\\", "\\\\")]
+# quote-breaking suffix -> balanced control that is valid SQL in the same context.
+# The closing paren catches function/IN-list contexts (func($p), id IN ($p)) and
+# apps that filter quotes but not parens; its "balanced" control () also tends to
+# error (unknown function), so paren findings surface as "likely", never a false
+# "confirmed".
+BREAKERS = [("'", "''"), ('"', '""'), ("\\", "\\\\"), (")", "()")]
 
 
 def sql_errors(body: str) -> dict[int, str]:
@@ -262,9 +272,10 @@ TIME_PAYLOADS = [
 
 
 def _timed(session, point, value: str, timeout: float) -> float:
-    start = time.monotonic()
-    r = point.send(session, value, append=True, timeout=timeout)
-    took = time.monotonic() - start
+    with _TIMING_LOCK:  # one timing probe at a time, see _TIMING_LOCK
+        start = time.monotonic()
+        r = point.send(session, value, append=True, timeout=timeout)
+        took = time.monotonic() - start
     if r is None and took < timeout * 0.9:
         return -1.0  # network error, not a delay
     return took

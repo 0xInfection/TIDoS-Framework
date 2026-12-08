@@ -111,6 +111,8 @@ CASES = [
          expect=["finding"], opts={"TECHNIQUE": "error,boolean"}),
     Case("sqli/safe", mod(V + "sqli"), "sqli", "/sql/safe?id=1",
          expect=["No "], forbid=["finding"], opts={"TECHNIQUE": "error,boolean"}),
+    Case("sqli/paren", mod(V + "sqli"), "sqli", "/sql/paren?id=1",  # only the ) breaker injects here
+         expect=["finding"], opts={"TECHNIQUE": "error"}),
     Case("xss/reflected", mod(V + "xss"), "sqli", "/x/html?q=hello", expect=["finding"]),
     Case("xss/encoded-safe", mod(V + "xss"), "sqli", "/x/enc?q=hello",
          expect=["No "], forbid=["finding"]),
@@ -1030,6 +1032,70 @@ def aid_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def scanner_tests(needle) -> tuple[int, int]:
+    """Engine-level guarantees of the injection scanners: the body-diff window,
+    request throttling, timing-probe serialization and the error-based breakers."""
+    import threading
+    import time as _time
+    from core.methods import inject, sqli, fileinj
+
+    # #4 -- the similarity window now compares past the old 20k cap
+    a = "A" * 30000 + "X" * 100
+    b = "A" * 30000 + "Y" * 100  # identical for 30k, differs only after it
+
+    # #2 -- throttle_session spaces a session's requests globally
+    class _FakeSession:
+        def __init__(self):
+            self.calls = []
+
+        def request(self, *a, **k):
+            self.calls.append(_time.monotonic())
+            return "ok"
+
+    def throttle_spaces():
+        s = inject.throttle_session(_FakeSession(), 0.05)
+        t0 = _time.monotonic()
+        for _ in range(4):
+            s.request("GET", "http://x")
+        return _time.monotonic() - t0 >= 0.13  # ~3 gaps of 0.05s
+
+    def throttle_zero_noop():
+        s = _FakeSession()
+        return inject.throttle_session(s, 0) is s  # 0 -> session untouched
+
+    # #1 -- timing probes never overlap (fileinj.timed holds _TIMING_LOCK)
+    def timing_serialized():
+        state = {"now": 0, "max": 0}
+        guard = threading.Lock()
+
+        def busy():
+            with guard:
+                state["now"] += 1
+                state["max"] = max(state["max"], state["now"])
+            _time.sleep(0.02)
+            with guard:
+                state["now"] -= 1
+
+        threads = [threading.Thread(target=lambda: fileinj.timed(busy)) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return state["max"] == 1  # serialized: only one probe inside timed() at a time
+
+    checks = [
+        ("scan/diff-window-past-20k", lambda: inject.ratio(a, b) < 1.0),
+        ("scan/throttle-spaces-requests", throttle_spaces),
+        ("scan/throttle-zero-is-noop", throttle_zero_noop),
+        ("scan/timing-serialized", timing_serialized),
+        ("scan/timing-locks-present",
+         lambda: hasattr(sqli, "_TIMING_LOCK") and hasattr(fileinj, "_TIMING_LOCK")),
+        ("scan/sqli-paren-breaker", lambda: (")", "()") in sqli.BREAKERS),
+        ("scan/throttle-option-exposed", lambda: "THROTTLE" in inject.OPTIONS),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -1075,6 +1141,9 @@ def main():
         print(f"\n{DIM}== Aid tests (encode/decode, hash id + crack, revshell) =={RST}")
         pai, fai = aid_tests(args.needle)
 
+        print(f"\n{DIM}== Scanner engine tests (diff window, throttle, timing lock, breakers) =={RST}")
+        pse, fse = scanner_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -1082,7 +1151,7 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + fse + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
@@ -1093,7 +1162,8 @@ def main():
           f"active: {pa} ok, {RED if fa else DIM}{fa} bad{RST}  |  "
           f"scan: {psc} ok, {RED if fsc else DIM}{fsc} bad{RST}  |  "
           f"infodisc: {pid} ok, {RED if fid else DIM}{fid} bad{RST}  |  "
-          f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}"
+          f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}  |  "
+          f"engine: {pse} ok, {RED if fse else DIM}{fse} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0

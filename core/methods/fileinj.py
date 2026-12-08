@@ -30,11 +30,17 @@ import base64
 import binascii
 import random
 import re
+import threading
 import time
 from typing import Callable
 from urllib.parse import unquote
 
 import requests
+
+# Serialize timing probes across scanner threads (rce/phpi run points
+# concurrently): overlapping sleeps would inflate each other's measured times
+# and skew time-based confirmation.
+_TIMING_LOCK = threading.Lock()
 
 from files.signaturedb.lfierror_signatures import FILE_SIGNATURES, INCLUSION_ERRORS
 
@@ -185,9 +191,10 @@ def numbers() -> tuple[int, int]:
 
 
 def timed(fn: Callable[[], object]) -> tuple[object, float]:
-    start = time.monotonic()
-    resp = fn()
-    return resp, time.monotonic() - start
+    with _TIMING_LOCK:  # one timing probe at a time, see _TIMING_LOCK
+        start = time.monotonic()
+        resp = fn()
+        return resp, time.monotonic() - start
 
 
 def time_confirm(probe: Callable[[float], float | None], delay: float) -> str:

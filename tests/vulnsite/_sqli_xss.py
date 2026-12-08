@@ -13,6 +13,7 @@ string concatenation; SLEEP(n) is registered as a sqlite function to mimic MySQL
 import html
 import json
 import random
+import re
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -109,6 +110,13 @@ class H(BaseHTTPRequestHandler):
                 except sqlite3.Error:
                     rows = []
                 return self.send(PAGE.format("<p>Welcome back!</p>" if rows else "<p>Invalid login.</p>"))
+            if path == "/sql/paren":     # numeric inside IN(...); quotes & backslashes
+                raw = re.sub(r"['\"\\]", "", g('id', '1'))   # stripped, so only a stray
+                try:                                         # ) breaks out -> error shown
+                    rows = c.execute(f"select * from users where id in ({raw})").fetchall()
+                    return self.send(PAGE.format(rows_html(rows)))
+                except sqlite3.Error:
+                    return self.send(PAGE.format(MYSQL_ERR.format(html.escape(raw))), status=500)
             # ---------------- SQLi, safe ----------------
             if path == "/sql/safe":      # parameterised, echoes input
                 rows = c.execute("select * from users where id=?", (g('id', '1'),)).fetchall()
@@ -193,7 +201,6 @@ class H(BaseHTTPRequestHandler):
             if path == "/x/plain":
                 return self.send(f"you said {v}", ctype="text/plain")
             if path == "/x/stripped":   # removes tags and quotes entirely
-                import re
                 # hoisted out of the f-string: a backslash inside an f-string
                 # expression is a SyntaxError before Python 3.12
                 cleaned = re.sub(r"[<>\"']", "", v)
