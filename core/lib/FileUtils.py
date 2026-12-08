@@ -12,58 +12,6 @@ import os
 import os.path
 
 
-class File(object):
-    def __init__(self, *pathComponents):
-        self._path = FileUtils.buildPath(*pathComponents)
-        self.content = None
-
-    @property
-    def path(self):
-        return self._path
-
-    @path.setter
-    def path(self, value):
-        raise NotImplemented
-
-    def isValid(self):
-        return FileUtils.isFile(self.path)
-
-    def exists(self):
-        return FileUtils.exists(self.path)
-
-    def canRead(self):
-        return FileUtils.canRead(self.path)
-
-    def canWrite(self):
-        return FileUtils.canWrite(self.path)
-
-    def read(self):
-        return FileUtils.read(self.path)
-
-    def update(self):
-        self.content = self.read()
-
-    def content(self):
-        if not self.content:
-            self.content = FileUtils.read()
-        return self.content()
-
-    def getLines(self):
-        for line in FileUtils.getLines(self.path):
-            yield line
-
-    def __cmp__(self, other):
-        if not isinstance(other, File):
-            raise NotImplemented
-        return cmp(self.content(), other.content())
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, type, value, tb):
-        pass
-
-
 class FileUtils(object):
     @staticmethod
     def buildPath(*pathComponents):
