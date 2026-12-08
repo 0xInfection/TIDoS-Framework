@@ -1,5 +1,7 @@
 # TIDoS command line
 
+[← Docs index](README.md) · [Main README](../README.md) · [Install](install.md) · [Setup &amp; API keys](setup.md) · [Docker](using-docker.md)
+
 Besides the interactive console, every TIDoS module runs non-interactively from
 the command line. Modules are addressed by a readable path and selected with the
 same `-u`/`-m` flags whether you run one module, a whole sub-phase, or everything.

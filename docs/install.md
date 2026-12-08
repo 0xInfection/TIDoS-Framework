@@ -1,5 +1,7 @@
 # Installing TIDoS
 
+[← Docs index](README.md) · [Main README](../README.md) · [Setup &amp; API keys](setup.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md)
+
 TIDoS runs on **Linux** and **macOS** with **Python 3.11+** (CI covers 3.11, 3.12
 and 3.13). The console must run
 as **root**, because several modules open raw sockets (port scans, ARP,

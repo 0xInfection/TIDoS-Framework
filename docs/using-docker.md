@@ -1,5 +1,7 @@
 # Using TIDoS with Docker
 
+[← Docs index](README.md) · [Main README](../README.md) · [Install](install.md) · [Setup &amp; API keys](setup.md) · [CLI usage](cli-usage.md)
+
 A Debian-based image lets you run TIDoS without installing its system packages
 or Python dependencies on the host. The `Dockerfile` lives at the repository
 root and copies your local checkout (honouring `.dockerignore`), so the image

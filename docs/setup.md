@@ -1,5 +1,7 @@
 # Setting up TIDoS
 
+[← Docs index](README.md) · [Main README](../README.md) · [Install](install.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md)
+
 This guide assumes TIDoS is already installed ([install.md](install.md)). It
 covers:
 

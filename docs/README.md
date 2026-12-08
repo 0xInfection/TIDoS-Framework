@@ -1,10 +1,13 @@
 # TIDoS documentation
 
+[← Main README](../README.md)
+
 | Guide | Covers |
 |---|---|
-| [install.md](install.md) | System packages, local / global / Docker installs, optional tools, first launch, updating |
+| [install.md](install.md) | System packages, local / global / Docker installs, optional tools, first launch, [updating](install.md#5-updating) |
 | [setup.md](setup.md) | API keys and environment variables, third-party services each module contacts, Tor, module options, automation, output locations |
 | [using-docker.md](using-docker.md) | Building and running TIDoS in Docker: the console, CLI one-shots, API keys, keeping output, Tor |
+| [cli-usage.md](cli-usage.md) | The path-addressed command line (`tidos -u <url> -m <phase>/<sub>/<module>`), one-shot scans and flags |
 
 Quick start:
 

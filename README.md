@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/static/v1.svg?label=Version&message=2.0&color=lightgrey&style=flat-square&logo=dev.to&logoColor=white">
   </a>
   <a href="https://www.python.org/">
-    <img src="https://img.shields.io/static/v1.svg?label=Python&message=3.7%2B&color=lightgrey&style=flat-square&logo=python&logoColor=white">
+    <img src="https://img.shields.io/static/v1.svg?label=Python&message=3.11%2B&color=lightgrey&style=flat-square&logo=python&logoColor=white">
   </a><br>
   The Offensive Web Application Penetration Testing Framework.
 </p>
@@ -46,7 +46,7 @@ Here is some light on what the framework is all about:
 
 ### Installation :-
 
-TIDoS runs on Linux and macOS with Python 3.7+. Quick start:
+TIDoS runs on Linux and macOS with Python 3.11+. Quick start:
 
 ```
 git clone https://github.com/0xinfection/tidos-framework.git && cd tidos-framework
@@ -54,7 +54,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 sudo -E .venv/bin/python3 tidos.py   # console (root)
 ```
 
-See [docs/install.md](docs/install.md) for system packages, the global `/opt` install (`tidos` launcher), Docker, optional tools (phpsploit) and updating.
+- **Full install guide** — [docs/install.md](docs/install.md): system packages, [local checkout](docs/install.md#option-a-local-checkout-recommended), the [global `/opt` install](docs/install.md#option-b-global-install-to-opt) (`tidos` launcher), [Docker](docs/install.md#option-c-docker) and [optional tools](docs/install.md#3-optional-external-tools) (phpsploit).
+- **Updating** — [docs/install.md#5-updating](docs/install.md#5-updating), or run `fetch` from the console.
+- **All documentation** — [docs/README.md](docs/README.md) indexes every guide.
 
 ### Getting Started :-
 
