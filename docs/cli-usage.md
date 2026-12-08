@@ -16,6 +16,7 @@ Running `tidos` with **no arguments** opens the interactive console instead.
 - [Discovering modules: `--list` and `--info`](#discovering-modules---list-and---info)
 - [Checking dependencies: `--check`](#checking-dependencies---check)
 - [Reading findings back: `--results`](#reading-findings-back---results)
+- [JSON output](#json-output)
 - [Full option reference](#full-option-reference)
 - [Notes](#notes)
 
@@ -241,6 +242,14 @@ tidos --list osint --json
 tidos --results example.com --json
 ```
 
+`--json` is shorthand for `--format json`. `--format` also accepts `text` (the
+default) and `md` (Markdown), and `-o/--output FILE` writes the output to a file
+instead of stdout — handy for saving a findings report:
+
+```bash
+tidos --results example.com --format md -o report.md
+```
+
 ```json
 [
   {
@@ -255,8 +264,9 @@ tidos --results example.com --json
 
 ```text
 usage: tidos [-h] [-u URL] [-m PATH] [--set OPT=VALUE] [--list [CATEGORY]]
-             [--info PATH] [--check] [--results [TARGET]] [--tor]
-             [--processes N] [-q]
+             [--info PATH] [--check] [--results [TARGET]] [--json]
+             [--format {text,json,md}] [-o FILE] [--tor]
+             [--processes N] [-q] [--no-colours]
 
   -h, --help          show this help message and exit
   -u, --url URL       target URL (repeatable; comma-separated values accepted)
@@ -270,7 +280,12 @@ usage: tidos [-h] [-u URL] [-m PATH] [--set OPT=VALUE] [--list [CATEGORY]]
                       available, then exit
   --results [TARGET]  show findings recorded in the database (optionally for
                       one target), then exit
-  --json              machine-readable JSON output (with --list or --results)
+  --json              machine-readable JSON output (with --list or --results);
+                      shorthand for --format json
+  --format {text,json,md}
+                      output format for --list / --results (default text)
+  -o, --output FILE   write --list / --results output to FILE instead of stdout
+                      (e.g. --results example.com --format md -o report.md)
   --tor               route HTTP through Tor (verified first)
   --processes N       worker processes for parallel modules
   -q, --quiet         do not print the banner

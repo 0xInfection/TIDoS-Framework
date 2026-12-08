@@ -681,8 +681,8 @@ class TIDcon(Cmd):
                     else:
                         subprocess.run(["git", "stash"])
                         subprocess.run(["git", "pull"])
-                        shutil.copy("tmp/TIDoS", "/bin/TIDoS")
-                        os.chmod("/bin/TIDoS", 0o755)
+                        shutil.copy("tmp/tidos", "/usr/bin/tidos")
+                        os.chmod("/usr/bin/tidos", 0o755)
                     print(G+" [+] Update installed successfully."+C+color.TR2+C)
             else:
                 print(" [+] You are running the latest version of TIDoS-framework ({}).".format(localver))

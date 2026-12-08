@@ -42,13 +42,13 @@ _|"""""|_|"""""|_|"""""|_|"""""|_|"""""|_|"""""|_|"""""|
 
 print(" [+] Installing dependencies (1/2): Package Manager")
 subprocess.run(["apt-get", "install", "-y",
-                "libxml2", "nmap", "tcpdump", "libexiv2-dev", "build-essential",
+                "libxml2", "nmap", "tcpdump", "build-essential",
                 "pkg-config", "python3-pip", "python3-venv",
-                "default-libmysqlclient-dev", "tor", "dnsutils",
+                "tor", "dnsutils",
                 "traceroute", "iputils-ping"])
 
 print(" [+] Installing dependencies (2/2): pip3")
-subprocess.run(["pip3", "install", "-r", "requirements.txt"])
+subprocess.run(["pip3", "install", "-r", "../requirements.txt"])
 
 print(" [+] Installing TIDoS...")
 os.makedirs("/opt/TIDoS", exist_ok=True)

@@ -30,7 +30,7 @@ Debian / Ubuntu / Kali:
 ```bash
 sudo apt-get update
 sudo apt-get install -y git python3 python3-pip python3-venv build-essential pkg-config \
-    libxml2 libexiv2-dev default-libmysqlclient-dev \
+    libxml2 \
     nmap tcpdump tor dnsutils traceroute iputils-ping
 ```
 
@@ -38,7 +38,7 @@ Fedora / RHEL:
 
 ```bash
 sudo dnf install -y git python3 python3-pip gcc gcc-c++ pkgconf-pkg-config \
-    libxml2 exiv2-devel mariadb-connector-c-devel \
+    libxml2 \
     nmap tcpdump tor bind-utils traceroute iputils
 ```
 

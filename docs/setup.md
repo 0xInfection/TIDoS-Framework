@@ -33,7 +33,7 @@ variable it wants and stops; nothing else is affected.
 | `TIDOS_CENSYS_API_TOKEN` | `censysdom`, `getcensys`, `webscan` (required); `osdetect` (optional extra evidence) | See modules | [Censys Platform](https://platform.censys.io/) → Personal Access Tokens |
 | `TIDOS_VIEWDNS_API_KEY` | `mailtodom` (required), `iphistory` (fallback when the website blocks scraping) | See modules | [viewdns.info/api](https://viewdns.info/api/) |
 | `TIDOS_WHATCMS_ACCESS_TOKEN` | `cms` | Optional: without it `cms` uses local fingerprinting only | [whatcms.org/API](https://whatcms.org/API) |
-| `TIDOS_HACKERTARGET_API_KEY` | `revip`, `revdns`, `subnet`, `getgeoip`, `sharedns`, `subdom` (higher quota); `piwebenum` (needed only for its remote nping fallback) | Optional: the free tier allows a small number of requests per day | [hackertarget.com](https://hackertarget.com/scan-membership/) |
+| `TIDOS_HACKERTARGET_API_KEY` | `revip`, `revdns`, `subnet`, `getgeoip`, `sharedns`, `dnschk`, `subdom`, `cloudflaremisc` (higher quota); `piwebenum` (needed only for its remote nping fallback) | Optional: the free tier allows a small number of requests per day | [hackertarget.com](https://hackertarget.com/scan-membership/) |
 | `TIDOS_SECURITYTRAILS_API_KEY` | `subdom` (optional passive source) | Optional: free tier allows a limited number of queries per month | [securitytrails.com](https://securitytrails.com/corp/api) |
 | `TIDOS_VIRUSTOTAL_API_KEY` | `subdom` (optional passive source) | Optional: free public API key | [virustotal.com](https://www.virustotal.com/gui/my-apikey) |
 | `TIDOS_CHAOS_API_KEY` | `subdom` (optional passive source) | Optional: free with a ProjectDiscovery Cloud account | [cloud.projectdiscovery.io](https://cloud.projectdiscovery.io/) |
@@ -233,7 +233,8 @@ Commonly used options:
 | `TESTHEADERS` | `xss` | Also test User-Agent, Referer and cookie reflection (default y) |
 | `RFIURL`, `RFIMARK` | `rfi` | Remote file to include and the text that proves it was included (default: example.com and its `<title>`) |
 | `PATH` | `strutsshock` | Comma-separated action path(s) or URL(s) to test (default: the target URL) |
-| `PATH`, `SHELL-IP`, `SHELL-PORT` | `shellshock` | CGI path to test (default: the target URL). Set `SHELL-IP`/`SHELL-PORT` (with a listener ready) to send a reverse shell once the bug is confirmed; left empty it only detects |
+| `PATH` | `shellshock` (vuln) | Comma-separated CGI path(s) or URL(s) to test (default: the target URL + common CGI paths). Detect-only |
+| `PATH`, `SHELL-IP`, `SHELL-PORT` | `shellshocksploit` (sploit) | CGI path to test (default: the target URL). Set `SHELL-IP`/`SHELL-PORT` (with a listener ready) to send a reverse shell once the bug is confirmed; left empty it only detects |
 | `LANG`, `PARAM`, `PASSWORD` | `shellcraft` (post) | Webshell language (`php`/`jsp`/`asp`, default `php`), the command parameter name (default `cmd`), and the access password (a random one is generated if empty). The shell is written to `tmp/logs/<host>-logs/` |
 | `LHOST`, `LPORT`, `TYPE`, `SHELL`, `ENCODE`, `OBFUSCATE` | `revshell` (post) | Generates reverse- (`TYPE=reverse`, needs `LHOST`) or bind- (`TYPE=bind`) shell one-liners across languages on port `LPORT` (default 4444) spawning `SHELL` (default `/bin/sh`). `ENCODE` wraps each payload for transport (`base64`/`hex`/`url`; the PowerShell payload uses the native `-EncodedCommand`), and `OBFUSCATE=y` applies quote-aware `${IFS}` space substitution. Nothing is sent to any target; the payloads are also saved to `tmp/logs/<host>-logs/revshell.txt` |
 | `STRING` | `hashes`, `encodeall`, `decodeall` (aid) | Text to hash / encode / decode; empty prompts interactively. `decodeall` reverses every encoding `encodeall` produces |
@@ -254,7 +255,8 @@ Concurrency for brute-forcing, crawling and port scanning follows the console's
 ### Modules that need root
 
 Run the console as root (as `tidos` and `sudo -E` do) for these; without root
-they stop with a clear message and suggest an unprivileged alternative:
+most stop with a clear message and suggest an unprivileged alternative
+(`traceroute` is the exception — it only warns and still tries):
 
 | Module | Why |
 |---|---|
@@ -262,7 +264,7 @@ they stop with a clear message and suggest an unprivileged alternative:
 | `arpscan`, `vicadd --net` | Raw ARP sweep |
 | `nmapmain` profiles `syn`, `os`, `udp`, `aggressive`, `reflectors`, `evade` | nmap needs root for these scan types |
 | `osdetect` | Only its optional `nmap -O` step; the rest works unprivileged |
-| `traceroute` | ICMP/TCP modes on Linux |
+| `traceroute` | ICMP/TCP modes on Linux (warns and still tries; the default UDP mode needs no root) |
 
 ---
 
