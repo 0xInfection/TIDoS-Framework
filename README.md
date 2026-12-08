@@ -17,12 +17,13 @@
 ### Highlights :-
 Here is some light on what the framework is all about:
 -  A complete versatile framework to cover up everything from Reconnaissance to Vulnerability Analysis.
--  Has 5 main phases consisting a total of __115 modules__.
+-  Has 6 main phases consisting a total of __123 modules__.
 -  Reconnaissance Phase has 54 modules of its own (including active and passive recon, information disclosure modules).
 -  Scanning & Enumeration Phase has got 19 modules (including port scans, WAF & Shodan intel, SSL enumeration, etc.)
--  Vulnerability Analysis Phase has 36 modules (including most common vulnerabilities in action).
+-  Vulnerability Analysis Phase has 41 modules (including most common vulnerabilities in action).
 -  Exploits Castle has only 1 exploit. `(purely developmental)`
--  And finally, Auxiliaries have got 4 modules. `more under development`
+-  Post-Exploitation Phase has 2 modules (reverse-shell generation and webshell crafting).
+-  And finally, Auxiliaries have got 6 modules. `more under development`
 -  All phases each have an `Auto-Awesome` module which automates every module for you.
 -  huge performance boost through multiprocessing
 -  Piping Attacks through Tor (verified Tor exit before routing)
@@ -42,7 +43,7 @@ Here is some light on what the framework is all about:
 
 ### Upcoming
 -  extended exploitation and post-exploitation modules
--  new modules: nikto & photon
+-  new modules: nikto
 
 ### Installation :-
 
