@@ -645,28 +645,11 @@ class TIDcon(Cmd):
 
     def do_fetch(self, inp):
         try:
+            from core.methods.fetch import latest_release, update_available
             localver = varis.e_version.split("#")[0]
-            s = session()
-            onver = s.get("https://raw.githubusercontent.com/0xInfection/TIDoS-Framework/dev/core/doc/version").text.strip()
-            localmain = localver.split("-")[0]
-            localrev = localver.split("-")[1]
-            locallist = localmain.split(".")
-            onmain = onver.split("-")[0]
-            onrev = onver.split("-")[1]
-            onlist = onmain.split(".")
-            uptodate = True
-            matches = True
-            for i in range(0, len(locallist)):
-                if int(locallist[i]) < int(onlist[i]):
-                    uptodate = False
-            for i in range(0, len(locallist)):
-                if int(locallist[i]) != int(onlist[i]):
-                    matches = False
-            if uptodate and matches:
-                if int(localrev) < int(onrev):
-                    uptodate = False
-            if not uptodate:
-                print(" [!] An update is available! Last version is: {}, installed version is: {}.".format(onver, localver))
+            onver = latest_release()
+            if onver and update_available(localver, onver):
+                print(" [!] An update is available! Latest release is: {}, installed version is: {}.".format(onver, localver))
                 d = input(" [?] Do you want to update the framework? (enter if not) :> ")
                 if d != "":
                     path = os.path.dirname(os.path.realpath(__file__))

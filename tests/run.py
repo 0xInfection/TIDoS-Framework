@@ -1207,6 +1207,33 @@ def runall_tests(needle) -> tuple[int, int]:
     return _run_checks(checks, needle)
 
 
+def update_tests(needle) -> tuple[int, int]:
+    """The release update check: the version comparison must be correct (never
+    nag when the local version is actually newer) and the source must be the
+    GitHub releases API (never the dev branch)."""
+    from core.methods import fetch
+
+    ua = fetch.update_available
+    checks = [
+        ("update/equal-no-nag", lambda: ua("2.0.5-1", "2.0.5-1") is False),
+        ("update/patch-newer", lambda: ua("2.0.5-1", "2.0.6-1") is True),
+        ("update/minor-newer", lambda: ua("2.0.5-1", "2.1.0") is True),
+        # regression: local newer in a higher-order component must NOT nag
+        ("update/local-newer-not-nagged", lambda: ua("2.1.0-1", "2.0.9-1") is False),
+        ("update/rev-newer", lambda: ua("2.0.5-1", "2.0.5-2") is True),
+        ("update/rev-older", lambda: ua("2.0.5-2", "2.0.5-1") is False),
+        ("update/v-prefix-parsed", lambda: ua("2.0.5-1", "v2.1") is True),
+        ("update/prerelease-ignored", lambda: ua("2.0.5-1", "v2.0-beta2") is False),
+        ("update/bad-remote-no-nag", lambda: ua("2.0.5-1", "garbage") is False),
+        ("update/empty-remote-no-nag", lambda: ua("2.0.5-1", "") is False),
+        ("update/source-is-releases-api",
+         lambda: "api.github.com" in fetch.RELEASES_API and "releases/latest" in fetch.RELEASES_API),
+        ("update/source-not-dev-branch",
+         lambda: "/dev/" not in fetch.RELEASES_API),
+    ]
+    return _run_checks(checks, needle)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-smoke", action="store_true", help="also execute every other module once")
@@ -1258,6 +1285,9 @@ def main():
         print(f"\n{DIM}== Run-all / Auto-Awesome tests (unattended defaults, no prompts) =={RST}")
         pra, fra = runall_tests(args.needle)
 
+        print(f"\n{DIM}== Update-check tests (release-only source, version comparison) =={RST}")
+        pup, fup = update_tests(args.needle)
+
         p3 = e3 = s3 = 0
         if args.run_smoke:
             print(f"\n{DIM}== run smoke (execute every other module once) =={RST}")
@@ -1265,7 +1295,7 @@ def main():
             p3, e3, s3 = run_smoke(site, args.needle, covered)
             print(f"  {p3} ran clean, {e3} raised, {s3} timed out")
 
-    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + fse + fra + e3
+    total_fail = f1 + f2 + fc + fd + fs + fo + fa + fsc + fid + fai + fse + fra + fup + e3
     print(f"\n{'-' * 56}")
     print(f"deep: {GREEN}{p1} passed{RST}, {RED if f1 else DIM}{f1} failed{RST}  |  "
           f"contract: {p2} ok, {f2} bad  |  "
@@ -1278,7 +1308,8 @@ def main():
           f"infodisc: {pid} ok, {RED if fid else DIM}{fid} bad{RST}  |  "
           f"aid: {pai} ok, {RED if fai else DIM}{fai} bad{RST}  |  "
           f"engine: {pse} ok, {RED if fse else DIM}{fse} bad{RST}  |  "
-          f"runall: {pra} ok, {RED if fra else DIM}{fra} bad{RST}"
+          f"runall: {pra} ok, {RED if fra else DIM}{fra} bad{RST}  |  "
+          f"update: {pup} ok, {RED if fup else DIM}{fup} bad{RST}"
           + (f"  |  run-smoke: {p3} ok, {e3} err, {s3} skip" if args.run_smoke else ""))
     os.unlink(_DBPATH)
     return 1 if total_fail else 0

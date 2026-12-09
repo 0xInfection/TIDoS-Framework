@@ -90,3 +90,7 @@ def test_scanner_engines():
 
 def test_runall_auto_mode():
     _ok(run.runall_tests(""))
+
+
+def test_update_check():
+    _ok(run.update_tests(""))
