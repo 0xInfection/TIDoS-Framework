@@ -393,7 +393,7 @@ def info():
     viclist   List all targets.                       :
 
   {}Avail. Cmds{}
-    {}M{} needs loaded modvle
+    {}M{} needs loaded module
     {}V [! potentially]{} need loaded target(s)
 '''.format(color.UNDERLINE, color.END, color.UNDERLINE, color.END, color.UNDERLINE, color.END, color.BOLD, color.END, color.BOLD, color.END,))
 

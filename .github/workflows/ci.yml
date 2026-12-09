@@ -45,3 +45,27 @@ jobs:
         run: |
           docker run --rm tidos:ci tidos --check
           docker run --rm tidos:ci tidos --list
+
+  docker-fulltest:
+    name: full install + suite + console (Ubuntu, root)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the Ubuntu test image (clean-room install)
+        run: docker build -f Dockerfile.test -t tidos:test .
+
+      - name: Full test suite as root on real Linux
+        run: docker run --rm tidos:test python3 tests/run.py
+
+      - name: Console boots and exits cleanly as root
+        run: |
+          out="$(printf 'y\nhelp\nq\n' | docker run --rm -i tidos:test timeout 90 tidos 2>&1 || true)"
+          echo "$out" | tail -20
+          echo "$out" | grep -q 'Alvida, my chosen' \
+            || { echo '::error::console did not boot and exit cleanly'; exit 1; }
+
+      - name: A built wheel ships every module (packaging regression guard)
+        run: |
+          docker run --rm tidos:test bash -c \
+            'pip wheel --no-deps -q . -w /tmp/wh && python3 tests/check_wheel.py'
