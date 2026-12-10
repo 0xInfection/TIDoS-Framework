@@ -54,7 +54,7 @@ global po
 global dlist
 global interface
 
-version = "2.0"
+version = "3.0"
 r_version = ""
 # Read relative to this file (not the cwd): variables is imported before the
 # console chdir's to the repo root, e.g. via the installed `tidos` command.

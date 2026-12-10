@@ -1,12 +1,12 @@
 <h1 align="center">
   <img src='static/logo.png' height='260'></img><br>
-  TIDoS
+  TIDoS-Framework
   <br>
 </h1>
 
 <p align="center">
-  <a href="https://github.com/0xInfection/TIDoS-Framework/blob/master/TIDoS">
-    <img src="https://img.shields.io/static/v1.svg?label=Version&message=2.0.5-1&color=lightgrey&style=flat-square&logo=dev.to&logoColor=white">
+  <a href="https://github.com/0xInfection/TIDoS-Framework/releases">
+    <img src="https://img.shields.io/static/v1.svg?label=Version&message=3.0&color=lightgrey&style=flat-square&logo=dev.to&logoColor=white">
   </a>
   <a href="https://www.python.org/">
     <img src="https://img.shields.io/static/v1.svg?label=Python&message=3.11%2B&color=lightgrey&style=flat-square&logo=python&logoColor=white">
@@ -23,7 +23,7 @@ Here is some light on what the framework is all about:
 -  Vulnerability Analysis Phase has 41 modules (including most common vulnerabilities in action).
 -  Exploits Castle has only 1 exploit. `(purely developmental)`
 -  Post-Exploitation Phase has 2 modules (reverse-shell generation and webshell crafting).
--  And finally, Auxiliaries have got 6 modules. `more under development`
+-  And finally, Auxiliaries have got 6 modules.
 -  All phases each have an `Auto-Awesome` module which automates every module for you.
 -  huge performance boost through multiprocessing
 -  Piping Attacks through Tor (verified Tor exit before routing)
@@ -40,10 +40,6 @@ Here is some light on what the framework is all about:
 -  WAF fingerprinting now backed by `wafw00f` (~170 signatures)
 -  Findings are recorded to a per-session database
 -  Supports non-default http(s) ports
-
-### Upcoming
--  extended exploitation and post-exploitation modules
--  new modules: nikto
 
 ### Installation :-
 
@@ -127,7 +123,7 @@ full command-line guide.
 
 ### Flawless Features :-
 
-TIDoS presently supports the following: `and more modules are under active development`
+TIDoS presently supports the following:
 
 * __Reconnaissance + OSINT__
 
@@ -327,7 +323,7 @@ Lets see a demonstration of TIDoS in action:
 
 ### Version:
 ```
-v2.0.1-5 [latest release] [#beta]
+v3.0 [latest release]
 ```
 
 ### Disclaimer:

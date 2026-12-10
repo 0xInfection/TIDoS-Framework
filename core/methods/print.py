@@ -362,7 +362,7 @@ def randomsg():
         return random.choice(msg_list.readlines()).strip()
 
 def bannerbelownew():
-    print("   {}tidos{}{}{}{}{}{}{}{}{}{}".format(color.END, color.END, color.TR6, color.END, RB, vars.version,C,color.TR3,G,vars.count,color.TR2) + C)
+    print("   {}tidos{}{}{}{}{}{}{}{}{}{}".format(color.END, color.END, color.TR6, color.END, RB, vars.r_version,C,color.TR3,G,vars.count,color.TR2) + C)
     print("  {}{}{}".format(RC, randomsg(), color.END))
 
 
