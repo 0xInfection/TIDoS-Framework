@@ -1,6 +1,13 @@
-
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+#
+#-:-:-:-:-:-:-:-:-:-:-:-:#
+#    TIDoS Framework     #
+#-:-:-:-:-:-:-:-:-:-:-:-:#
+
+# This module requires TIDoS Framework
+# https://github.com/0xInfection/TIDoS-Framework
+
 """
 _____, ___
    '+ .;    
@@ -15,7 +22,7 @@ _____, ___
        
 
 ┌─[TIDoS]─[]
-└──╼ VainlyStrain
+└──╼ 0xInfection
 """
 
 
@@ -80,13 +87,5 @@ def attackdrop(target):
         newtarget = target
         newtarget.fullurl = newtarget.name
         return newtarget
-        #ssl = False
-        #if "https" in target:
-        #    ssl = True
-        #splitar = target.split("@")[1]
-        #if ssl:
-        #    return "https://" + splitar
-        #else:
-        #    return "http://" + splitar
     else:
         print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "No credentials found.")

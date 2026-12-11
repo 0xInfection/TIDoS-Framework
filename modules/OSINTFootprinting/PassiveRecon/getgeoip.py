@@ -1,66 +1,93 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-
+#
 #-:-:-:-:-:-:-:-:-:-:-:-:#
 #    TIDoS Framework     #
 #-:-:-:-:-:-:-:-:-:-:-:-:#
 
-#Author : @_tID
-#This module requires TIDoS Framework
-#https://github.com/0xInfection/TIDoS-Framework
+# This module requires TIDoS Framework
+# https://github.com/0xInfection/TIDoS-Framework
 
+"""GeoIP lookup -- passive recon (ip-api.com, HackerTarget fallback)."""
 
-import time
-from core.methods.tor import session
-import socket
-from core.Core.colors import *
-from core.database.database_module import save_data
-from core.variables import database
-from core.methods.cache import targetname
-import inspect
+from core.methods import modkit as kit
+from core.methods.print import posintpas
 
-info = "Find out where the target server is located."
+info = ("Find where the target server is located and who owns the network. Uses the keyless "
+        "ip-api.com (city, region, country, ISP, ASN, reverse DNS, and mobile/proxy/hosting "
+        "flags), falling back to HackerTarget's basic GeoIP if it is unavailable.")
 searchinfo = "GeoIP Lookup"
 properties = {}
 
-def getgeoip(web):
-    name = targetname(web)
-    requests = session()
-    web = web.replace('http://','')
-    web = web.replace('https://','')
-    if "@" in web:
-        web = web.split("@")[1]
-    #print(R+'\n   =========================')
-    #print(R+'    G E O I P   L O O K U P')
-    #print(R+'   =========================\n')
-    from core.methods.print import posintpas
-    posintpas("geoip lookup")
-    time.sleep(0.4)
-    print(GR+' [!] Looking Up for WhoIS Information...')
-    time.sleep(0.4)
-    print(GR+" [~] Found GeoIp Location: \n")
-    domains = socket.gethostbyname(web)
-    time.sleep(0.6)
-    text = requests.get('http://api.hackertarget.com/geoip/?q=' + domains).text
-    result = str(text)
-    if 'error' not in result and 'invalid' not in result:
-        res = result.splitlines()
-        for r in res:
-            print(O+' [+] ' + r.split(':')[0].strip() + ''+C+color.TR3+C+G+ r.split(':')[1].strip()+C+color.TR2+C)
-            time.sleep(0.1)
+# ip-api's free tier is HTTP only; these are the fields we render.
+IPAPI_FIELDS = ("status,message,country,regionName,city,zip,lat,lon,timezone,"
+                "isp,org,as,asname,reverse,mobile,proxy,hosting,query")
 
-    else:
-        print(R+' [-] Outbound Query Exception!')
-        time.sleep(0.8)
-     
-    module = "ReconANDOSINT"
-    lvl1 = "Passive Reconnaissance & OSINT"
-    lvl2 = inspect.stack()[0][3]
-    lvl3 = ""
-    data = result
-    save_data(database, module, lvl1, lvl2, lvl3, name, data)
+
+def ipapi(session, ip: str) -> dict | None:
+    """ip-api.com geolocation for an IP, or None when it reports failure."""
+    resp = session.get(f"http://ip-api.com/json/{ip}", params={"fields": IPAPI_FIELDS})
+    resp.raise_for_status()
+    data = resp.json()
+    return data if data.get("status") == "success" else None
+
+
+def getgeoip(web):
+    posintpas("geoip lookup")
+    name = kit.host(web)
+    ip = name if kit.is_ip(name) else kit.resolve(web)
+    if not ip:
+        kit.bad(f"Could not resolve {name}.")
+        return {}
+
+    kit.info(f"Looking up the GeoIP location of {name} ({ip})...")
+    session = kit.http(timeout=20)
+
+    # primary: ip-api.com (rich geo + network + hosting/proxy flags), keyless
+    data = None
+    try:
+        data = ipapi(session, ip)
+    except Exception as e:
+        kit.bad(f"ip-api lookup failed: {str(e)[:120] or type(e).__name__}")
+    if data:
+        flags = [label for label, on in (("mobile", data.get("mobile")),
+                                         ("proxy/VPN", data.get("proxy")),
+                                         ("hosting/datacenter", data.get("hosting"))) if on]
+        result = {
+            "IP": data.get("query"),
+            "Location": ", ".join(x for x in (data.get("city"), data.get("regionName"),
+                                              data.get("country")) if x),
+            "Postal code": data.get("zip"),
+            "Coordinates": (f"{data.get('lat')}, {data.get('lon')}"
+                            if data.get("lat") is not None else ""),
+            "Timezone": data.get("timezone"),
+            "ISP": data.get("isp"),
+            "Organization": data.get("org"),
+            "ASN": data.get("as"),
+            "Reverse DNS": data.get("reverse"),
+            "Flags": ", ".join(flags),
+        }
+        result = {k: v for k, v in result.items() if v}
+        kit.good("GeoIP location found (ip-api.com):")
+        kit.kv_table(result.items())
+        kit.Recorder(web, kit.PASSIVE, "getgeoip")(str(result))
+        return result
+
+    # fallback: HackerTarget GeoIP (basic city/country)
+    text = kit.hackertarget("geoip", ip)
+    if text is None:
+        return {}
+    pairs = [l.split(":", 1) for l in text.splitlines() if ":" in l]
+    if not pairs:
+        kit.bad("No GeoIP data returned.")
+        return {}
+    result = {k.strip(): v.strip() for k, v in pairs}
+    kit.good("GeoIP location found (HackerTarget):")
+    for k, v in result.items():
+        kit.found(k, v)
+    kit.Recorder(web, kit.PASSIVE, "getgeoip")(text)
+    return result
+
 
 def attack(web):
-    web = web.fullurl
     getgeoip(web)
-    #print(inspect.stack()[0][3])  --> attack

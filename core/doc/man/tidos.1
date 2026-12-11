@@ -1,56 +1,61 @@
-.TH VAILE 1 2020-03-23 ""
+.TH TIDOS 1 2026-12-10 "TIDoS 3.0"
 
 .SH NAME
 .P
-\fBVaile\fR — Metasploit\-like pentest framework derived from TIDoS
+\fBTIDoS\fR — the offensive web application penetration testing framework
 
 .SH SYNOPSIS
 .P
-\fBVaile\fR [\fIOPTION\fR]...
+\fBTIDoS\fR [\fIOPTION\fR]...
 
 .SH DESCRIPTION
 .P
-\fBVaile\fR is a versatile collection of tools for \fIwebapp\fR security testing. It was designed in order to help penetration testers during all phases of an operation, especially reconnaissance, scanning and vulnerability analysis.
+\fBTIDoS\fR is a versatile collection of tools for \fIwebapp\fR security testing. It was designed in order to help penetration testers during all phases of an operation, especially reconnaissance, scanning and vulnerability analysis.
 
 .P
-It features 3 easy\-to\-use interfaces: an interactive shell, an inline CLI and a graphical user interface powered by Qt. Its modules are easily comprehensible and fully verbose, and are using \fImultiprocessing\fR to make attacking more efficient. If requested, TIDoS will also pipe attacks through \fITor\fR, rendering your attacks more anonymous and difficult to track.
+It features 2 easy\-to\-use interfaces: an interactive, Metasploit\-like shell and an inline CLI. Its modules are easily comprehensible and fully verbose, and use \fImultiprocessing\fR to make attacking more efficient. If requested, TIDoS will also pipe attacks through \fITor\fR, rendering your attacks more anonymous and difficult to track.
 
 .P
-The \fBVaile\fR framework is module\-based, so users can easily create their own modules, or edit the built\-in ones, respecting the general structure of the already existent modules.
+The \fBTIDoS\fR framework is module\-based, so users can easily create their own modules, or edit the built\-in ones, respecting the general structure of the already existent modules.
 
 .P
-Its structure allows it to evolve and be easily adapted to new features and modules. Currently, it has 108 modules ready to be used.
+Its structure allows it to evolve and be easily adapted to new features and modules. Currently, it has 123 modules ready to be used.
 
 .SH OPTIONS
 .P
-Running \fBVaile\fR without any argument runs an interactive, metasploit\-like shell, with all settings set to default.
+Running \fBTIDoS\fR without any argument runs an interactive, Metasploit\-like shell, with all settings set to default.
 
 .TP
-You can also specify a target URL, combined with a module, to execute this module on given target in a quicker and easier way.
-\fB$ TIDoS \-v http://example.com \-l pathtrav\fR
+Specify a target URL with \fB\-u\fR and a module path with \fB\-m\fR to run that module against the target directly. A module path is \fB<phase>[/<sub\-phase>]/<module>\fR:
+\fB$ tidos \-u http://example.com \-m vuln/severe/pathtrav\fR
 
 .TP
-You also can use a previously saved \fIsession\fR file as argument, to use it instead of a target URL. Sessions can (and need to) be saved with the \fBsessions\fR command.
-\fB$ TIDoS \-v saarsec \-l pathtrav \-s\fR
+A module path can also select a whole sub\-phase, a whole phase, or everything. \fB\-u\fR and \fB\-m\fR are repeatable and accept comma\-separated values:
+\fB$ tidos \-u http://example.com \-m osint/passiverecon\fR
+.br
+\fB$ tidos \-u http://example.com \-m all\fR
 
 .TP
-Using TIDoS's \fBVAL\fR file format, you can fully automate attacks, since it sets targets, modules and options automatically. Load a file up this way: 
-\fB$ TIDoS \-c syn.val\fR
+Set a module's options with \fB\-\-set OPT=VALUE\fR (repeatable):
+\fB$ tidos \-u http://example.com \-m vuln/severe/sqli \-\-set PARAM=/p.php?id=1\fR
 
 .TP
-When attacking per CLI, you can also make use of the \fBtor\fR command to pipe attacks through the Tor network, like this:
-\fB$ TIDoS \-v http://example.com \-l pathtrav \-\-tor\fR
+Pipe HTTP through the Tor network (the exit node is verified first) with \fB\-\-tor\fR:
+\fB$ tidos \-u http://example.com \-m vuln/severe/pathtrav \-\-tor\fR
 
 .TP
-Finally, \fBVaile\fR can be run as a graphical user interface, using and wrapping around the core framework.
-\fB$ TIDoS \-\-app\fR
+Discover modules, inspect one, check dependencies, or read stored findings, then exit:
+\fB$ tidos \-\-list\fR, \fB\-\-info <path>\fR, \fB\-\-check\fR, \fB\-\-results [target]\fR
 
 .TP
-For inline help and more options, use \fBVaile \-\-help\fR
+Saved multi\-target, multi\-option runs use TIDoS's \fBVAL\fR file format, saved and loaded from the interactive console with the \fBsessions\fR command.
+
+.TP
+For inline help and the full option list, use \fBtidos \-\-help\fR
 
 .SH INTERFACE
 .P
-The main interface of \fBVaile\fR framework is its interactive, metasploit\-like console.
+The main interface of \fBTIDoS\fR framework is its interactive, metasploit\-like console.
 
 .P
 \fBTO GET HELP\fR on a TIDoS command, you can use "\fBhelp <command>\fR" or "\fB? <command>\fR". To list all available commands, use "\fBhelp\fR" resp. "\fB?\fR" without argument. This will also give a short summary on the commands, as listed below.
@@ -60,10 +65,13 @@ The main interface of \fBVaile\fR framework is its interactive, metasploit\-like
 
 .TP
 \fBattack\fR
-Attack specified target(s)
+Attack specified target(s). Aliases: \fBrun\fR, \fBexecute\fR, \fBfire\fR.
 .TP
 \fBclear\fR
 Clear terminal
+.TP
+\fBcolour\fR
+Toggle ANSI colour output on or off (aliases: colours, color, colors)
 .TP
 \fBcreds\fR
 Handle target credentials
@@ -128,11 +136,11 @@ List all targets
 .SH ISSUES
 .TP
 To submit any issue, bug or proposal, please send it in TIDoS's issues section:
-https://github.com/VainlyStrain/TIDoS/issues
+https://github.com/0xInfection/TIDoS-Framework/issues
 
 .SH CONTRIBUTE
 .TP
-If you want to contribute to \fBVaile\fR, submit a module, patch, or anything else, take a look at the \fBCONTRIBUTING\fR file, in the core/doc directory
+If you want to contribute to \fBTIDoS\fR, submit a module, patch, or anything else, take a look at the \fBCONTRIBUTING\fR file, in the core/doc directory
 
 .SH LICENCE
 .P
