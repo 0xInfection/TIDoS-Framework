@@ -48,7 +48,7 @@ from core.methods.tor import torpipe, initcheck, proxy_listening, session
 class TIDcon(Cmd):
     #design stuff
     intro = ""
-    prompt = '{} tid2 > {}'.format(C, color.END)
+    prompt = '{} tidos > {}'.format(C, color.END)
     ruler = "--"
     doc_header = "Docvmented:"
     misc_header = "Misc.:"
@@ -395,7 +395,7 @@ class TIDcon(Cmd):
 
     def help_attack(self):
         print("""
-  attack
+  attack  (aliases: run, execute, fire)
   --------
 
   unleash the loaded module on the specified target(s)
@@ -404,6 +404,14 @@ class TIDcon(Cmd):
     + configured options will be applied
     + if option not set, user will be prompted for live input.
 """)
+
+    # aliases for attack
+    do_run = do_attack
+    do_execute = do_attack
+    do_fire = do_attack
+    help_run = help_attack
+    help_execute = help_attack
+    help_fire = help_attack
 
     def do_vicadd(self, inp):
         if not inp:
@@ -585,7 +593,7 @@ class TIDcon(Cmd):
                 imp.import_module(impmod)
             if success:
                 varis.module = impmod
-                self.prompt = '{} tid2({}{}{}) > {}'.format(C, R, varis.module.split(".")[-1], C, color.END)
+                self.prompt = '{} tidos({}{}{}) > {}'.format(C, R, varis.module.split(".")[-1], C, color.END)
         except ImportError:
             print(R + " [-] " + "\033[0m" + color.UNDERLINE + "\033[1m" + "Not a valid module: {}".format(inp))
         except ValueError:
@@ -626,7 +634,7 @@ class TIDcon(Cmd):
 
     def do_leave(self, inp):
         varis.module = ""
-        self.prompt = '{} tid2 > {}'.format(C, color.END)
+        self.prompt = '{} tidos > {}'.format(C, color.END)
 
     def help_leave(self):
         print("""

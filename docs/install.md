@@ -1,6 +1,6 @@
 # Installing TIDoS
 
-[← Docs index](README.md) · [Main README](../README.md) · [Setup &amp; API keys](setup.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md)
+[← Docs index](README.md) · [Main README](../README.md) · [Setup &amp; API keys](setup.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md) · [Console](interactive-usage.md)
 
 TIDoS runs on **Linux** and **macOS** with **Python 3.11+** (CI covers 3.11, 3.12
 and 3.13). The console must run
@@ -161,10 +161,10 @@ On the first console start TIDoS shows the disclaimer and asks you to accept it
 Check that everything loads:
 
 ```text
-tid2 > list osint-passive
-tid2 > vicadd https://target.example
-tid2 > load whoischeckup
-tid2(whoischeckup) > attack
+tidos > list osint-passive
+tidos > vicadd https://target.example
+tidos > load whoischeckup
+tidos(whoischeckup) > attack
 ```
 
 ## 5. Updating

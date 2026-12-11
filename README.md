@@ -90,9 +90,13 @@ __                                                    __
     viclist   List all targets.                       :
 
   Avail. Cmds
-    M needs loaded modvle
+    M needs loaded module
     V [! potentially] need loaded target(s)
 ```
+
+`attack` can also be invoked as `run`, `execute` or `fire`. See
+[docs/interactive-usage.md](docs/interactive-usage.md) for the full console
+walkthrough: the prompt, loading modules, options, targets, sessions and Tor.
 
 ### Command line :-
 

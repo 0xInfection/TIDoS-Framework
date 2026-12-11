@@ -1,6 +1,6 @@
 # Setting up TIDoS
 
-[← Docs index](README.md) · [Main README](../README.md) · [Install](install.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md)
+[← Docs index](README.md) · [Main README](../README.md) · [Install](install.md) · [Docker](using-docker.md) · [CLI usage](cli-usage.md) · [Console](interactive-usage.md)
 
 This guide assumes TIDoS is already installed ([install.md](install.md)). It
 covers:
@@ -142,10 +142,10 @@ sudo systemctl start tor        # or run `tor` directly; in Docker start it in t
 ```
 
 ```text
-tid2 > tor on
+tidos > tor on
  [+] Verified Tor exit (check.torproject.org). IP 203.0.113.7 > 185.220.101.1
  [+] Tor ON
-tid2 > netinfo        # "Public IP (Tor exit)" now shows the exit address
+tidos > netinfo        # "Public IP (Tor exit)" now shows the exit address
 ```
 
 How `tor on` works:
@@ -192,11 +192,11 @@ tor service.
 Every module lists its options with `opts` (or `info`):
 
 ```text
-tid2 > load subdom
-tid2(subdom) > opts
-tid2(subdom) > set BRUTE n
-tid2(subdom) > set WORDLIST /path/to/labels.txt
-tid2(subdom) > attack
+tidos > load subdom
+tidos(subdom) > opts
+tidos(subdom) > set BRUTE n
+tidos(subdom) > set WORDLIST /path/to/labels.txt
+tidos(subdom) > attack
 ```
 
 An option's value is resolved in this order:

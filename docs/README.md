@@ -8,6 +8,7 @@
 | [setup.md](setup.md) | API keys and environment variables, third-party services each module contacts, Tor, module options, automation, output locations |
 | [using-docker.md](using-docker.md) | Building and running TIDoS in Docker: the console, CLI one-shots, API keys, keeping output, Tor |
 | [cli-usage.md](cli-usage.md) | The path-addressed command line (`tidos -u <url> -m <phase>/<sub>/<module>`), one-shot scans and flags |
+| [interactive-usage.md](interactive-usage.md) | The interactive console: the prompt, loading modules, setting options, targets, sessions, Tor, and the full command reference |
 
 Quick start:
 
