@@ -852,6 +852,14 @@ def scan_tests(needle) -> tuple[int, int]:
                 "evil.net", "example.com"])
         return kept == ["a.example.com", "example.com", "www.example.com"]
 
+    def katana_kf_valid():
+        # katana's -kf flag takes ONE value (or 'all'); a comma-list like
+        # "robotstxt,sitemapxml" makes katana exit 2 and crawler3 do nothing.
+        from core.methods import katana
+        args = katana.command("/bin/katana", "https://x", depth=3, max_pages=200,
+                              headers={}, out_scope=[], timeout=6, duration=600, js=True)
+        return "-kf" in args and args[args.index("-kf") + 1] in {"all", "robotstxt", "sitemapxml"}
+
     checks = [
         ("scan/nvd-cvss-v31",
          lambda: _nvd_cvss({"cvssMetricV31": [{"cvssData": {"baseScore": 9.8,
@@ -876,6 +884,7 @@ def scan_tests(needle) -> tuple[int, int]:
                                     {"Language": {"PHP": "7.4"}, "CMS": {"WordPress": ""}})
              == ["nginx 1.18.0", "PHP 7.4"]),
         ("scan/feed-subdomains-domain-filter", feed_filter),
+        ("scan/katana-kf-valid-value", katana_kf_valid),
     ]
     return _run_checks(checks, needle)
 

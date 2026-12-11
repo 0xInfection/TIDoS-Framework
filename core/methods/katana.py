@@ -208,7 +208,7 @@ def command(binary: str, url: str, *, depth: int, max_pages: int, headers: dict[
     if js:
         args.append("-jc")
     if depth >= 3:
-        args += ["-kf", "robotstxt,sitemapxml"]
+        args += ["-kf", "all"]
     for regex in out_scope:
         args += ["-cos", regex]
     for name, value in (headers or {}).items():
