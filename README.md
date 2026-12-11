@@ -285,7 +285,7 @@ TIDoS presently supports the following:
 	    - SSH Protocol Bruteforce
 	    - POP 2/3 Protocol Bruteforce
 	    - SQL Protocol Bruteforce
-	    - (XMPP Protocol Bruteforce) `BROKEN:DEP`
+	    - XMPP Protocol Bruteforce
 	    - SMTP Protocol Bruteforce
 	    - TELNET Protocol Bruteforce
 
@@ -317,9 +317,15 @@ See [tests/README.md](tests/README.md) for what it covers and how the fixtures w
 
 ### TIDoS In Action:
 
-Lets see a demonstration of TIDoS in action:
+TIDoS detecting real vulnerabilities on the bundled deliberately-vulnerable test site:
 
-[![asciicast](https://asciinema.org/a/359477.svg)](https://asciinema.org/a/359477)
+<p align="center">
+  <img width=49% src="static/shots/01-sqli.png" alt="SQL injection detection (error-based + boolean-blind)">
+  <img width=49% src="static/shots/02-xss.png" alt="Reflected XSS detection">
+  <br>
+  <img width=49% src="static/shots/03-lfi.png" alt="Local file inclusion reading /etc/passwd">
+  <img width=49% src="static/shots/04-headers.png" alt="HTTP security-header analysis">
+</p>
 
 ### Version:
 ```
